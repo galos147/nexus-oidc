@@ -76,6 +76,13 @@ export default function AdminSecurityDirectoryPage() {
           />
 
           <DirectoryList.DirectoryListItem
+              data-analytics-id="nxrm-admin-security-directory-sso-lnk"
+              text={UIStrings.SSO.MENU.text}
+              description={UIStrings.SSO.MENU.description}
+              routeName={ADMIN.SECURITY.SSO.ROOT}
+          />
+
+          <DirectoryList.DirectoryListItem
               data-analytics-id="nxrm-admin-security-directory-saml-config-lnk"
               text={UIStrings.SAML_CONFIGURATION.MENU.text}
               description={UIStrings.SAML_CONFIGURATION.MENU.description}

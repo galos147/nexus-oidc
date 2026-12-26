@@ -123,9 +123,11 @@ export function App() {
           userAccount: ROUTE_NAMES.USER.ACCOUNT,
           userNugetApiToken: ROUTE_NAMES.USER.NUGETAPITOKEN,
           userToken: ROUTE_NAMES.USER.USER_TOKEN,
+          userDownloadToken: ROUTE_NAMES.USER.DOWNLOAD_TOKEN,
           previewUserAccount: 'preview.user.account',
           previewUserNugetApiToken: 'preview.user.nugetapitoken',
           previewUserToken: 'preview.user.usertoken',
+          previewUserDownloadToken: 'preview.user.downloadtoken',
         }}
         accountMenuLabel={UIStrings.USER_ACCOUNT.MENU.text}
       />

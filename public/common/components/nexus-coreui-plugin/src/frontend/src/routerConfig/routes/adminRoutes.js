@@ -44,6 +44,7 @@ const SslCertificatesDetailsForm = lazyLoad(() => import('../../components/pages
 const UsersExt = lazyLoad(() => import('../../components/pages/admin/Users/UsersExt'));
 const AnonymousSettings = lazyLoad(() => import('../../components/pages/admin/AnonymousSettings/AnonymousSettings'));
 const Realms = lazyLoad(() => import('../../components/pages/admin/Realms/Realms'));
+const SingleSignOn = lazyLoad(() => import('../../components/pages/admin/SingleSignOn/SingleSignOn'));
 const UserTokens = lazyLoad(() => import('../../components/pages/admin/UserTokens/UserTokens'));
 const ServiceAccountTokens = lazyLoad(() => import('../../components/pages/admin/ServiceAccountTokens/ServiceAccountTokens'));
 const CrowdSettings = lazyLoad(() => import('../../components/pages/admin/CrowdSettings/CrowdSettings'));
@@ -522,6 +523,24 @@ export const adminRoutes = [
         permissions: [Permissions.SETTINGS.READ],
       },
       title: ADMIN.SECURITY.REALMS.TITLE,
+    },
+  },
+
+  {
+    name: ADMIN.SECURITY.SSO.ROOT,
+    url: '/sso',
+    component: SingleSignOn,
+    data: {
+      visibilityRequirements: {
+        permissions: [Permissions.ADMIN],
+        statesEnabled: [
+          {
+            key: 'ssoAdministration',
+            defaultValue: false,
+          },
+        ],
+      },
+      title: ADMIN.SECURITY.SSO.TITLE,
     },
   },
 

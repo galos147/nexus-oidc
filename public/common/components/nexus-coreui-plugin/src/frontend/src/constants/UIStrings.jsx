@@ -13,6 +13,7 @@
 import {UIStrings} from '@sonatype/nexus-ui-plugin';
 import AnonymousAccessStrings from './pages/admin/security/AnonymousAccessStrings';
 import RealmsStrings from './pages/admin/security/RealmsStrings';
+import SingleSignOnStrings from './pages/admin/security/SingleSignOnStrings';
 import PrivilegesStrings from './pages/admin/security/PrivilegesStrings';
 import RolesStrings from './pages/admin/security/RolesStrings';
 import UsersStrings from './pages/admin/security/UsersStrings';
@@ -31,6 +32,7 @@ import Log4jVisualizerStrings from './pages/browse/Log4jVisualizerStrings';
 import SystemInformationStrings from './pages/admin/system/SystemInformationStrings';
 import SupportRequestStrings from './pages/admin/support/SupportRequestStrings';
 import AccountStrings from './pages/user/AccountStrings';
+import DownloadTokenStrings from './pages/user/DownloadTokenStrings';
 import NuGetApiKeyStrings from './pages/user/NuGetApiKeyStrings';
 import StatusStrings from './pages/admin/support/StatusStrings';
 import SupportZipStrings from './pages/admin/support/SupportZipStrings';
@@ -98,6 +100,8 @@ export default {
   ...OAuth2Strings,
   ...PrivilegesStrings,
   ...RealmsStrings,
+  ...SingleSignOnStrings,
+  ...DownloadTokenStrings,
   ...RolesStrings,
   ...SamlStrings,
   ...ServiceAccountTokensStrings,

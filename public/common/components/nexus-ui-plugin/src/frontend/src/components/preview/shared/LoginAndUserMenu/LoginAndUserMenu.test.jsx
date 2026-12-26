@@ -20,9 +20,11 @@ const ROUTES = {
   userAccount: 'user.account',
   userNugetApiToken: 'user.nugetapitoken',
   userToken: 'user.user-token',
+  userDownloadToken: 'user.download-token',
   previewUserAccount: 'preview.user.account',
   previewUserNugetApiToken: 'preview.user.nugetapitoken',
   previewUserToken: 'preview.user.usertoken',
+  previewUserDownloadToken: 'preview.user.downloadtoken',
 };
 const ACCOUNT_MENU_LABEL = 'My Account';
 
@@ -216,6 +218,17 @@ describe('LoginAndUserMenu', () => {
       renderMenu();
       expect(screen.getByRole('menuitem', {name: /nuget api key/i})).toBeInTheDocument();
       expect(screen.getByRole('menuitem', {name: /user token/i})).toBeInTheDocument();
+    });
+
+    it('shows Download Token only when its route is visible', () => {
+      mockVisibilityByRoute = {[ROUTES.userDownloadToken]: true};
+      const {unmount} = renderMenu();
+      expect(screen.getByRole('menuitem', {name: /download token/i})).toHaveAttribute('href', '#user.download-token');
+      unmount();
+
+      mockVisibilityByRoute = {};
+      renderMenu();
+      expect(screen.queryByRole('menuitem', {name: /download token/i})).not.toBeInTheDocument();
     });
 
     it('hides NuGet API Key when its route is not visible', () => {

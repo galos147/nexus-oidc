@@ -88,6 +88,8 @@ export default function LoginAndUserMenu({
 
   const userTokenRouteState = router.stateRegistry.get(routes.userToken);
   const isUserTokenEnabled = useIsVisible(userTokenRouteState?.data?.visibilityRequirements);
+  const userDownloadTokenState = router.stateRegistry.get(routes.userDownloadToken);
+  const isUserDownloadTokenEnabled = useIsVisible(userDownloadTokenState?.data?.visibilityRequirements);
   const userNugetApiTokenState = router.stateRegistry.get(routes.userNugetApiToken);
   const isUserNugetApiTokenEnabled = useIsVisible(userNugetApiTokenState?.data?.visibilityRequirements);
 
@@ -113,10 +115,12 @@ export default function LoginAndUserMenu({
 
   const userAccountState = isPreviewUI ? routes.previewUserAccount : routes.userAccount;
   const nugetApiTokenState = isPreviewUI ? routes.previewUserNugetApiToken : routes.userNugetApiToken;
+  const downloadTokenState = isPreviewUI ? routes.previewUserDownloadToken : routes.userDownloadToken;
   const userTokenState = isPreviewUI ? routes.previewUserToken : routes.userToken;
   const {href: userAccountHref} = useSref(userAccountState);
   const {href: userNugetApiTokenHref} = useSref(nugetApiTokenState);
   const {href: userTokenHref} = useSref(userTokenState);
+  const {href: userDownloadTokenHref} = useSref(downloadTokenState);
 
   const onSignInClick = () => {
     const url = router.urlService.url();
@@ -240,6 +244,14 @@ export default function LoginAndUserMenu({
           <DropdownMenu.Item asChild>
             <a href={userNugetApiTokenHref} className="nxrm-internal-link">
               <Text size="2" color="gray">NuGet API Key</Text>
+            </a>
+          </DropdownMenu.Item>
+        )}
+
+        {isUserDownloadTokenEnabled && (
+          <DropdownMenu.Item asChild>
+            <a href={userDownloadTokenHref} className="nxrm-internal-link">
+              <Text size="2" color="gray">Download Token</Text>
             </a>
           </DropdownMenu.Item>
         )}

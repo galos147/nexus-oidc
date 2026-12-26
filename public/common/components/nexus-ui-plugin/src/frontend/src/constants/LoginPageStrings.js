@@ -24,6 +24,7 @@ export default {
   SIGNIN_FOOTER_LEAD: 'New to Nexus Repository?',
   SSO_BUTTON: 'Continue with SSO',
   SSO_BUTTON_CLOUD: 'Login',
+  SSO_BUTTON_PROVIDER: (name) => `Continue with ${name}`,
   SSO_BUTTON_LOADING: 'Redirecting...',
   SSO_DIVIDER_LABEL: 'or',
   USERNAME_LABEL: 'Username',

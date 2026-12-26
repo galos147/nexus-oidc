@@ -20,7 +20,7 @@ import { useRouter } from '@uirouter/react';
 import { RouteNames } from "../../../constants/RouteNames";
 import { resolveDefaultLandingRoute, returnToTargetsClassicLanding, PREVIEW_WELCOME_ROUTE, PREVIEW_WELCOME_HASH, USER_REQUESTED_LEGACY_KEY } from '../../../utils/loginUtils';
 
-const { SSO_BUTTON, SSO_BUTTON_CLOUD, SSO_BUTTON_LOADING } = UIStrings;
+const { SSO_BUTTON, SSO_BUTTON_CLOUD, SSO_BUTTON_PROVIDER, SSO_BUTTON_LOADING } = UIStrings;
 
 /**
  * SSO Login Button component that redirects to the appropriate authentication endpoint
@@ -34,6 +34,7 @@ export default function SsoLogin({ autoFocus = true }) {
   const oauth2Enabled = ExtJS.useState(() => ExtJS.state().getValue('oauth2Enabled', false));
   const contextPath = ExtJS.useState(() => ExtJS.state().getValue('nexus-context-path', ''));
   const isCloud = ExtJS.useState(() => ExtJS.state().getValue('isCloud', false));
+  const providerName = ExtJS.useState(() => ExtJS.state().getValue('ssoProviderName', ''));
   const contextPrefix = contextPath === '/' ? '' : contextPath;
   const [isRedirecting, setIsRedirecting] = useState(false);
   const router = useRouter();
@@ -80,7 +81,9 @@ export default function SsoLogin({ autoFocus = true }) {
     }
   };
 
-  const buttonText = isCloud ? SSO_BUTTON_CLOUD : SSO_BUTTON;
+  const buttonText = isCloud ? SSO_BUTTON_CLOUD
+      : oauth2Enabled && !samlEnabled && providerName ? SSO_BUTTON_PROVIDER(providerName)
+      : SSO_BUTTON;
 
   return (
     <Button

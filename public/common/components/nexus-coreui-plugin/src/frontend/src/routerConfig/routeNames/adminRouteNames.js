@@ -108,6 +108,10 @@ export default {
       ROOT: 'admin.security.realms',
       TITLE: 'Realms',
     },
+    SSO: {
+      ROOT: 'admin.security.sso',
+      TITLE: 'Single Sign-On',
+    },
     SAML: {
       ROOT: 'admin.security.saml',
       TITLE: 'SAML',

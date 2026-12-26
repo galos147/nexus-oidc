@@ -78,6 +78,16 @@ describe('SsoLogin', () => {
       expect(screen.getByRole('button', { name: /continue with sso/i })).toBeInTheDocument();
     });
 
+    it('names the provider when it has a name', () => {
+      const values = {oauth2Enabled: true, ssoProviderName: 'Example ID'};
+      mockState.mockReturnValue({getValue: (key, defaultValue) => values[key] ?? defaultValue});
+      mockUseState.mockImplementation((getValue) => getValue());
+
+      render(<SsoLogin />);
+      expect(screen.getByRole('button', { name: 'Continue with Example ID' })).toBeInTheDocument();
+      mockUseState.mockReset();
+    });
+
     it('renders button when both SAML and OAuth2 are enabled', () => {
       mockUseState
         .mockReturnValueOnce(true)  // samlEnabled

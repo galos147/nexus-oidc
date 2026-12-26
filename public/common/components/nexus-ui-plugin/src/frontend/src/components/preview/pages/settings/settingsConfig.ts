@@ -226,6 +226,18 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         visibilityRequirements: { requiresPermission: 'nexus:settings:read' },
       },
       {
+        id: 'sso',
+        path: 'security/sso',
+        label: 'Single Sign-On',
+        description: 'Sign in with OpenID Connect, and manage SSO users and their roles',
+        searchTerms: ['oidc', 'openid connect', 'keycloak', 'group mapping'],
+        cloudExcluded: true,
+        visibilityRequirements: {
+          requiresPermission: 'nexus:*',
+          statesEnabled: [{ key: 'ssoAdministration', defaultValue: false }],
+        },
+      },
+      {
         id: 'ldap',
         path: 'security/ldap',
         label: 'LDAP',

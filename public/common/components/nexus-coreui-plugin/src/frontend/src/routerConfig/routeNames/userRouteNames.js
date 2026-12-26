@@ -21,4 +21,5 @@ export default {
   ACCOUNT: 'user.account',
   NUGETAPITOKEN: 'user.nugetapitoken',
   USER_TOKEN: 'user.user-token',
+  DOWNLOAD_TOKEN: 'user.download-token',
 };

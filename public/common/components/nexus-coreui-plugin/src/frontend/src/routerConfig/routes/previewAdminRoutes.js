@@ -87,6 +87,8 @@ import {
 } from '@sonatype/nexus-ui-plugin';
 import {lazyLoad} from './lazyLoad';
 
+// one page for both user interfaces
+const SingleSignOn = lazyLoad(() => import('../../components/pages/admin/SingleSignOn/SingleSignOn'));
 const IpAllowListPage = lazyLoad(() => import('@sonatype/nexus-ui-plugin').then(m => ({ default: m.IpAllowList })));
 // ui-plugin already exports these as React.lazy(); wrapping with lazyLoad() would double-wrap them.
 
@@ -688,6 +690,18 @@ export const previewAdminRoutes = [
       title: 'Realms',
       visibilityRequirements: {
         requiresPermission: Permissions.SETTINGS.READ,
+      },
+    },
+  },
+  {
+    name: 'preview.admin.security.sso',
+    url: '/sso',
+    component: SingleSignOn,
+    data: {
+      title: 'Single Sign-On',
+      visibilityRequirements: {
+        requiresPermission: Permissions.ADMIN,
+        statesEnabled: [{key: 'ssoAdministration', defaultValue: false}],
       },
     },
   },

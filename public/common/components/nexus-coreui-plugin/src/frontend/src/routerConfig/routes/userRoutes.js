@@ -24,6 +24,8 @@ const UserAccount = lazyLoad(() => import('../../components/pages/admin/UserAcco
 const NuGetApiToken = lazyLoad(() => import('../../components/pages/user/NuGetApiToken/NuGetApiToken'));
 const UserToken = lazyLoad(() => import('../../components/pages/user/UserToken/UserToken'));
 
+const DownloadToken = lazyLoad(() => import('../../components/pages/user/DownloadToken/DownloadToken'));
+
 const USER = ROUTE_NAMES.USER;
 
 // for more info on how to define routes see private/developer-documentation/frontend/client-side-routing.md
@@ -63,6 +65,24 @@ export const userRoutes = [
         statesEnabled: [
           {
             key: 'nugetApiKeyRealmEnabled',
+            defaultValue: false,
+          },
+        ],
+      },
+      title: USER.TITLE,
+    },
+  },
+
+  {
+    name: USER.DOWNLOAD_TOKEN,
+    url: '/downloadtoken',
+    component: DownloadToken,
+    data: {
+      visibilityRequirements: {
+        requiresUser: true,
+        statesEnabled: [
+          {
+            key: 'ssoDownloadToken',
             defaultValue: false,
           },
         ],

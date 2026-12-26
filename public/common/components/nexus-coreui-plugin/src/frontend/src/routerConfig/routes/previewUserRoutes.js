@@ -22,6 +22,10 @@ import {
   UserTokenPage,
   NuGetApiTokenPage,
 } from '@sonatype/nexus-ui-plugin';
+import {lazyLoad} from './lazyLoad';
+
+// one page for both user interfaces
+const DownloadToken = lazyLoad(() => import('../../components/pages/user/DownloadToken/DownloadToken'));
 
 export const previewUserRoutes = [
   {
@@ -41,6 +45,18 @@ export const previewUserRoutes = [
     url: '/nugetapitoken',
     component: NuGetApiTokenPage,
     data: {title: 'NuGet API Token'},
+  },
+  {
+    name: 'preview.user.downloadtoken',
+    url: '/downloadtoken',
+    component: DownloadToken,
+    data: {
+      visibilityRequirements: {
+        requiresUser: true,
+        statesEnabled: [{key: 'ssoDownloadToken', defaultValue: false}],
+      },
+      title: 'Download Token',
+    },
   },
   {
     name: 'preview.user.usertoken',

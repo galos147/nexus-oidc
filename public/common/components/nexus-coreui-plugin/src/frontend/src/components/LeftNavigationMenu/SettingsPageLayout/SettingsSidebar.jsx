@@ -135,6 +135,11 @@ export default function SettingsSidebar() {
           data-analytics-id="nxrm-global-secondary-navbar-security-realms"
         />
         <LeftNavigationMenuCollapsibleChildItem
+          name={ADMIN.SECURITY.SSO.ROOT}
+          text={UIStrings.SSO.MENU.text}
+          data-analytics-id="nxrm-global-secondary-navbar-security-sso"
+        />
+        <LeftNavigationMenuCollapsibleChildItem
           name={ADMIN.SECURITY.SAML.ROOT}
           text={UIStrings.SAML_CONFIGURATION.MENU.text}
           data-analytics-id="nxrm-global-secondary-navbar-security-saml"
