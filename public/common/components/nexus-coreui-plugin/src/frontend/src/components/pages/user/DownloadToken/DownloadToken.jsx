@@ -30,6 +30,8 @@ import UIStrings from '../../../../constants/UIStrings';
 import ConfirmModal from '../../admin/SingleSignOn/ConfirmModal';
 import {formatTime, problemOf, useLoaded} from '../../admin/SingleSignOn/ssoApi';
 
+import '../../admin/SingleSignOn/SingleSignOn.scss';
+
 const {DOWNLOAD_TOKEN: LABELS} = UIStrings;
 const URL = '/service/rest/internal/ui/sso-token';
 
@@ -82,7 +84,7 @@ export default function DownloadToken() {
   const revoke = () => run(Axios.delete(URL), () => setCreated(null));
 
   return (
-    <Page>
+    <Page className="nxrm-sso">
       <PageHeader>
         <PageTitle icon={LABELS.MENU.icon} text={LABELS.MENU.text} description={LABELS.MENU.description} />
       </PageHeader>

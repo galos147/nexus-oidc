@@ -26,4 +26,17 @@
     max-height: 300px;
     overflow-y: auto;
   }
+
+  // tiles and dialogs of the classic components stay light in the dark theme of the new UI, so their text must stay dark
+  [data-theme='dark'] & {
+    .nx-tile,
+    .nx-modal {
+      color: #1a1d2b;
+      color-scheme: light;
+    }
+
+    .nxrm-page-header h1 {
+      color: inherit;
+    }
+  }
 }
