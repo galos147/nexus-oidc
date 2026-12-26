@@ -29,8 +29,13 @@ import org.eclipse.jetty.server.RequestLog.Writer;
 import org.eclipse.jetty.server.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -187,5 +192,50 @@ public class NexusRepositoryRequestLogTest
 
     // Then: getAttribute should be called and empty string handled
     verify(request).getAttribute("sanitizedRequestUri");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "/oidc/callback?state=s3cr3t&code=s3cr3t",
+      "/nexus/oidc/callback?code=s3cr3t",
+      "/oidc/%63allback?code=s3cr3t",
+      "/oidc//callback?code=s3cr3t",
+      "/oidc/./callback?code=s3cr3t",
+      "/oidc/callback;x=s3cr3t?code=s3cr3t",
+      "/oidc/callback/?code=s3cr3t",
+      "http://localhost:8081/oidc/callback?code=s3cr3t"
+  })
+  public void testOidcCallbackIsLoggedWithoutItsParameters(final String uri) throws Exception {
+    String line = logged(uri);
+
+    assertFalse(line.contains("s3cr3t"), line);
+    assertTrue(line.contains("?[REDACTED]"), line);
+    assertTrue(line.contains(" 200 "), line);
+  }
+
+  @Test
+  public void testSanitizedPathDoesNotBringTheOidcParametersBack() throws Exception {
+    when(request.getAttribute("sanitizedRequestUri")).thenReturn("/oidc/callback");
+
+    assertFalse(logged("/oidc/callback?code=s3cr3t").contains("s3cr3t"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "/service/rest/v1/search?q=callback&code=1", "/oidc/login?hash=I2Jyb3dzZQ==", "/oidc/callback", "/"
+  })
+  public void testOtherRequestsAreLoggedUnchanged(final String uri) throws Exception {
+    assertTrue(logged(uri).contains("\"GET " + uri + " "));
+  }
+
+  private String logged(final String uri) throws Exception {
+    when(request.getMethod()).thenReturn("GET");
+    when(request.getHttpURI()).thenReturn(HttpURI.build(uri));
+
+    new NexusRepositoryRequestLog(writer, EXPECTED_FORMAT).log(request, response);
+
+    ArgumentCaptor<String> line = ArgumentCaptor.forClass(String.class);
+    verify(writer).write(line.capture());
+    return line.getValue();
   }
 }

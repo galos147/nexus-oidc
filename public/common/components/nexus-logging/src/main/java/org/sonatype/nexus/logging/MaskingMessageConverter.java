@@ -12,6 +12,8 @@
  */
 package org.sonatype.nexus.logging;
 
+import java.util.regex.Pattern;
+
 import ch.qos.logback.classic.pattern.MessageConverter;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 
@@ -23,6 +25,10 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
  * Masking is delegated to {@link SensitiveCookieMasker}, which redacts Keycloak and related
  * session cookie values (e.g. {@code KEYCLOAK_IDENTITY}, {@code KEYCLOAK_SESSION},
  * {@code AUTH_SESSION_ID}) appearing in {@code Set-Cookie} headers logged by HTTP client libraries.
+ *
+ * <p>
+ * Also removes the parameters of OIDC callback addresses, which include the authorization code. They show up when
+ * the web server is debugged; the request log redacts them itself.
  *
  * <p>
  * Registered in {@link NexusLayoutEncoder} under the {@code m}, {@code msg}, and
@@ -37,8 +43,17 @@ public class MaskingMessageConverter
   // (an immutable compiled Pattern) and therefore thread-safe to share.
   private static final SensitiveCookieMasker MASKER = new SensitiveCookieMasker();
 
+  private static final String OIDC_CALLBACK = "/oidc/callback?";
+
+  private static final Pattern OIDC_CALLBACK_PARAMETERS =
+      Pattern.compile("(" + Pattern.quote(OIDC_CALLBACK) + ")[^\\s\"'<>]+");
+
   @Override
   public String convert(final ILoggingEvent event) {
-    return MASKER.mask(event.getFormattedMessage());
+    String message = MASKER.mask(event.getFormattedMessage());
+    // cheap check first: this runs for every log line
+    return message == null || !message.contains(OIDC_CALLBACK)
+        ? message
+        : OIDC_CALLBACK_PARAMETERS.matcher(message).replaceAll("$1****");
   }
 }

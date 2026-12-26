@@ -22,6 +22,7 @@ import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.RequestLog;
 import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.util.DateCache;
+import org.eclipse.jetty.util.URIUtil;
 
 public class NexusRepositoryRequestLog
     extends CustomRequestLog
@@ -29,6 +30,8 @@ public class NexusRepositoryRequestLog
   private static final DateCache DATE_CACHE = new DateCache("dd/MMM/yyyy:HH:mm:ss Z",
       Locale.getDefault(),
       TimeZone.getDefault());
+
+  private static final String OIDC_CALLBACK_PATH = "/oidc/callback";
 
   private final LongSupplier timeSupplier;
 
@@ -49,13 +52,31 @@ public class NexusRepositoryRequestLog
     // Check if a sanitized URI was provided by the handler (e.g., Terraform authentication handler)
     // This allows format-specific handlers to sanitize sensitive data before logging
     Object sanitizedUri = request.getAttribute("sanitizedRequestUri");
-    if (sanitizedUri != null) {
-      Request sanitizedRequest = new SanitizedUriRequestWrapper(request, sanitizedUri.toString());
-      super.log(sanitizedRequest, response);
+    Request loggedRequest = sanitizedUri == null
+        ? request
+        : new SanitizedUriRequestWrapper(request, sanitizedUri.toString());
+
+    super.log(redactOidcCallback(loggedRequest), response);
+  }
+
+  /**
+   * The parameters of an OIDC callback include the authorization code. They are removed here, by path, rather than by
+   * the endpoint, so that they stay out of the log also when a request never gets that far.
+   */
+  private static Request redactOidcCallback(final Request request) {
+    HttpURI uri = request.getHttpURI();
+    // canonical: decoded and normalised, as servlet mappings see it
+    String path = uri.getCanonicalPath() == null ? null : URIUtil.compactPath(uri.getCanonicalPath());
+    if (path == null || !path.contains(OIDC_CALLBACK_PATH) || path.equals(uri.toString())) {
+      return request;
     }
-    else {
-      super.log(request, response);
-    }
+    return new Request.Wrapper(request)
+    {
+      @Override
+      public HttpURI getHttpURI() {
+        return HttpURI.build(uri).param(null).path(path).query("[REDACTED]");
+      }
+    };
   }
 
   /**

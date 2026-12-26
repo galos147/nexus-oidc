@@ -40,4 +40,26 @@ class MaskingMessageConverterTest
     assertThat(result.contains("Set-Cookie: KEYCLOAK_IDENTITY=****"), is(true));
     assertThat(result.contains("; Version=1; Path=/auth; HttpOnly"), is(true));
   }
+
+  @Test
+  void testConvert_masksOidcCallbackParameters() {
+    assertThat(convert("REQUEST GET http://localhost:8081/oidc/callback?state=s3cr3t&code=s3cr3t HTTP/1.1"),
+        is("REQUEST GET http://localhost:8081/oidc/callback?**** HTTP/1.1"));
+    assertThat(convert("parsed {GET /nexus/oidc/callback?code=s3cr3t\r\nHost: x}"),
+        is("parsed {GET /nexus/oidc/callback?****\r\nHost: x}"));
+    assertThat(convert("query=null,uri=\"/oidc/callback?code=s3cr3t\""), is("query=null,uri=\"/oidc/callback?****\""));
+  }
+
+  @Test
+  void testConvert_leavesOtherAddressesAlone() {
+    String message = "GET /service/rest/v1/search?code=1 after /oidc/callback and /oidc/login?hash=abc";
+
+    assertThat(convert(message), is(message));
+  }
+
+  private static String convert(final String message) {
+    ILoggingEvent event = mock(ILoggingEvent.class);
+    when(event.getFormattedMessage()).thenReturn(message);
+    return new MaskingMessageConverter().convert(event);
+  }
 }
