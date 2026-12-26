@@ -71,6 +71,11 @@
       <artifactId>nexus-test-db</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.sonatype.nexus.common.components</groupId>
+      <artifactId>nexus-default-role-plugin</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
 </project>
