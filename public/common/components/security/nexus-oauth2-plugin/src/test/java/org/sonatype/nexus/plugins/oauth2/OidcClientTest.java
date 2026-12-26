@@ -146,6 +146,18 @@ class OidcClientTest
   }
 
   @Test
+  void aNonceIsNeverQuoted() {
+    provider.claims = claims -> claims.claim("nonce", "s3cr3t");
+
+    assertThatExceptionOfType(OidcLoginException.class).isThrownBy(this::login).withMessageNotContaining("s3cr3t");
+  }
+
+  @Test
+  void anIdentityDescribesItselfWithoutPersonalData() throws Exception {
+    assertThat(login().toString()).contains("jdoe").doesNotContain("subject-1", "example.com", "Doe");
+  }
+
+  @Test
   void rejectsMissingNonce() {
     assertTokenRejected(claims -> claims.claim("nonce", null), "nonce");
   }

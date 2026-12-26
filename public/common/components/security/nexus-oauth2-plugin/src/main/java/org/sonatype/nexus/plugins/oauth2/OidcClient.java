@@ -193,7 +193,9 @@ class OidcClient
       throw unavailable("Could not obtain the provider's signing keys", e);
     }
     catch (BadJOSEException | JOSEException e) {
-      throw new OidcLoginException(Reason.INVALID_TOKEN, "ID token rejected: " + e.getMessage());
+      // names the failed check; the nonce check alone would quote a secret of the login
+      String problem = String.valueOf(e.getMessage()).replaceFirst("(?i)(nonce[^:]*):.*", "$1");
+      throw new OidcLoginException(Reason.INVALID_TOKEN, "ID token rejected: " + problem);
     }
 
     String authorizedParty = claims.getAuthorizedParty() == null ? null : claims.getAuthorizedParty().getValue();

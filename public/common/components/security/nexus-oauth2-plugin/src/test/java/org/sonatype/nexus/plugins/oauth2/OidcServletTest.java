@@ -16,6 +16,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ import java.util.Map;
 
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.httpclient.HttpClientManager;
+import org.sonatype.nexus.httpclient.HttpClientPlan;
 import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
 import org.sonatype.nexus.security.authc.LoginEvent;
 import org.sonatype.nexus.security.realm.RealmManager;
@@ -30,8 +32,6 @@ import org.sonatype.nexus.security.realm.RealmManager;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.session.Session;
@@ -60,8 +60,6 @@ import static org.mockito.Mockito.when;
 
 class OidcServletTest
 {
-  private final CloseableHttpClient http = HttpClients.createDefault();
-
   private final OidcAccounts accounts = mock(OidcAccounts.class);
 
   private final RealmManager realmManager = mock(RealmManager.class);
@@ -90,7 +88,6 @@ class OidcServletTest
   void tearDown() throws Exception {
     ThreadContext.unbindSubject();
     provider.close();
-    http.close();
   }
 
   @Test
@@ -201,6 +198,51 @@ class OidcServletTest
   }
 
   @Test
+  void anUnexpectedErrorIsRefusedWithoutQuotingIt() throws Exception {
+    doThrow(new IllegalStateException("s3cr3t")).when(accounts).admit(any());
+
+    try (LogCapture log = new LogCapture()) {
+      Exchange callback = signIn();
+
+      assertRefused(callback, 500);
+      assertThat(callback.body.toString()).contains("Reference").doesNotContain("s3cr3t");
+      assertThat(log.text()).contains("IllegalStateException").doesNotContain("s3cr3t");
+    }
+  }
+
+  @Test
+  void nothingSecretIsLoggedEvenWhenEverythingIsTraced() throws Exception {
+    provider.claims = claims -> claims.subject("s3cr3t-subject");
+    List<String> tokens = new ArrayList<>();
+    provider.rawToken = token -> {
+      tokens.add(token);
+      return token;
+    };
+
+    try (LogCapture log = new LogCapture()) {
+      // one login that works and one that fails on each side
+      signIn();
+      provider.claims = claims -> claims.subject("s3cr3t-subject").audience("other");
+      signIn();
+      Exchange login = get("/login", Map.of(), null);
+      Map<String, List<String>> badCode = provider.signIn(URI.create(login.location()));
+      badCode.put("code", List.of("s3cr3t-code"));
+      Exchange refused = get("/callback", badCode, login.cookie());
+
+      assertThat(refused.status).isEqualTo(401);
+      assertThat(tokens).hasSize(2);
+      String text = log.text();
+      // proves that the client library was being traced at all
+      assertThat(text).contains("/token");
+      String basic = base64(StubIdentityProvider.CLIENT_ID + ":" + StubIdentityProvider.CLIENT_SECRET);
+      for (String secret : List.of(StubIdentityProvider.CLIENT_SECRET, basic, "s3cr3t", "code-1", "code-2", "eyJ",
+          "code_verifier", "access_token", "id_token", "jdoe@example.com", login.cookie().getValue())) {
+        assertThat(text.contains(secret)).as(secret).isFalse();
+      }
+    }
+  }
+
+  @Test
   void isUnavailableWhileTheRealmIsNotEnabled() throws Exception {
     when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(false);
 
@@ -260,7 +302,12 @@ class OidcServletTest
 
   private OidcServlet newServlet() {
     HttpClientManager httpClientManager = mock(HttpClientManager.class);
-    when(httpClientManager.create(any())).thenReturn(http);
+    // as Nexus does it: apply the customizer to a plan, then build the client
+    when(httpClientManager.create(any())).thenAnswer(call -> {
+      HttpClientPlan plan = new HttpClientPlan();
+      call.<HttpClientPlan.Customizer>getArgument(0).customize(plan);
+      return plan.getClient().setDefaultRequestConfig(plan.getRequest().build()).build();
+    });
     return new OidcServlet(new OidcSettings(configuration::get), httpClientManager, accounts, realmManager,
         eventManager);
   }

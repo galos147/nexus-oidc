@@ -125,6 +125,11 @@ class OidcServlet
     catch (OidcLoginException e) {
       refuse(response, e);
     }
+    catch (RuntimeException e) { // NOSONAR left alone it would be logged elsewhere, with whatever its message quotes
+      log.error("Unexpected {} during OIDC login at {}", e.getClass().getName(),
+          Arrays.stream(e.getStackTrace()).limit(5).toList());
+      refuse(response, new OidcLoginException(Reason.INTERNAL_ERROR, "Unexpected error"));
+    }
   }
 
   private void login(final HttpServletRequest request, final HttpServletResponse response)
@@ -185,10 +190,13 @@ class OidcServlet
 
   private synchronized OidcClient client(final OidcConfiguration config) {
     if (client == null) {
-      client = new OidcClient(config, new ApacheHttpSender(httpClientManager.create(plan -> plan.getRequest()
-          .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
-          .setConnectionRequestTimeout(CONNECT_TIMEOUT_MILLIS)
-          .setSocketTimeout(READ_TIMEOUT_MILLIS))));
+      client = new OidcClient(config, new ApacheHttpSender(httpClientManager.create(plan -> {
+        plan.getClient().setConnectionManager(UnloggedConnections.newManager(READ_TIMEOUT_MILLIS));
+        plan.getRequest()
+            .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
+            .setConnectionRequestTimeout(CONNECT_TIMEOUT_MILLIS)
+            .setSocketTimeout(READ_TIMEOUT_MILLIS);
+      })));
     }
     return client;
   }

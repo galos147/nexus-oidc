@@ -31,4 +31,9 @@ record OidcIdentity(
     @Nullable String email,
     Set<String> groups)
 {
+  /** Leaves out the personal data, in case an identity ever ends up in a message. */
+  @Override
+  public String toString() {
+    return "OidcIdentity{username='" + username + "'}";
+  }
 }
