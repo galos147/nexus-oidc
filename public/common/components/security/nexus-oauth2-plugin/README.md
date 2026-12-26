@@ -119,6 +119,9 @@ A token is shown once and there is one per user. It opens `/repository/` with th
 uploads if they have that permission, and nothing else: no UI and no REST API. It expires after 30 days by default, and
 stops as soon as its owner is disabled, deleted or loses access in Nexus. Administrators can revoke it but not see it.
 
+Nexus blocks a username for a while after more than three wrong passwords in a row and then answers 429, also to a
+valid token. A build that still uses a replaced token can cause this, so update it first.
+
 Because Nexus does not hear of changes at the provider, a token of somebody disabled there works until it expires.
 Disable the account in Nexus as well, or choose a short lifetime.
 

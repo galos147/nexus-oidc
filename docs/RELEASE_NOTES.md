@@ -1,0 +1,33 @@
+# Release notes: 1.0.0-rc1
+
+A release candidate for trying out and for a controlled internal pilot. Based on Nexus Repository 3.98.1-01; the Maven
+version stays the same. Install it as described in [INSTALLATION.md](INSTALLATION.md).
+
+## What it does
+
+People sign in to Nexus with an OpenID Connect provider such as Keycloak. Administrators choose under
+*Security > Single Sign-On* which provider groups get which Nexus roles, and look after the accounts there. SSO users
+create a token for Maven, curl and other tools. Local users sign in as before.
+
+SSO is off until an administrator enables it.
+
+## Before you use it
+
+- Use https for Nexus and for the provider. Plain http works on localhost only.
+- Keep a local administrator, with a password that is stored safely.
+- Somebody who leaves must be disabled in Nexus too, not only at the provider. Otherwise their session lasts up to
+  8 hours and their token up to 30 days. Both limits can be shortened.
+- Back up the data directory before an upgrade.
+
+## Known limitations
+
+- One node with server-side sessions only. With JWT sessions the feature stays off, with a message in the log.
+- The provider cannot end Nexus sessions (no back-channel logout).
+- Tested with Keycloak 26.8.4 and the H2 database. Other providers and PostgreSQL are untested.
+- SSO users cannot use actions that ask for the password again, such as showing the NuGet API key.
+- Usernames consist of ASCII letters, digits and `. _ @ + -`, and stay as they were at the first sign-in.
+- After several wrong passwords Nexus blocks a username for a while, for tokens too.
+- The stock *Users* page can still disable the last local administrator. Diagnostics report it.
+- Holders of `nexus:users:update` can assign roles to SSO users through the stock users API, as to all users.
+- In the dark theme, the content of the SSO pages stays light.
+- No independent security review or penetration test has taken place.

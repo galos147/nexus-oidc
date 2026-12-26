@@ -12,27 +12,27 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | SEC-005 | Protocol review | Completed | `OidcClientTest` (44), `OidcServletTest`, `PendingLoginStoreTest`; table in SECURITY.md |
 | CONF-001 | Stored settings, changed at runtime | Completed | `OidcSettingsTest` (12), `OidcConfigurationTest` (39) |
 | CONF-002 | Refuse unsupported deployment modes | Completed | `OidcAvailabilityTest` (3) |
-| USER-001 | Account lifecycle | Completed | `OidcAccountsTest` (24), `OidcRealmTest`; end-to-end cases follow with API-001 |
+| USER-001 | Account lifecycle | Completed | `OidcAccountsTest` (25), `OidcRealmTest`; `aDisabledUserIsOutAtOnceAndStaysOut` end to end |
 | ROLE-001 | Group mappings and direct roles | Completed | `OidcAdministrationTest`, `OidcEffectivePermissionsTest` |
 | SESSION-001 | Revoke on demand and on change | Completed | `OidcSessionsTest` (9), `OidcAdministrationTest` |
-| API-001 | Administration REST API | Completed | `OidcAdministrationTest` (18), `SsoAdministrationResourceTest` (9); 401/403 end to end in TEST-004 |
+| API-001 | Administration REST API | Completed | `OidcAdministrationTest` (19), `SsoAdministrationResourceTest` (9); `onlyAdministratorsGetIn` end to end |
 | DIAG-001 | Diagnostics and connection test | Completed | `OidcDiagnosticsTest` (6) |
-| UI-001 | Single Sign-On section | Pending | |
-| UI-002 | Settings page | Pending | |
-| UI-003 | User list | Pending | |
-| UI-004 | User page | Pending | |
-| UI-005 | Group mapping page | Pending | |
-| UI-006 | Diagnostics page | Pending | |
-| AUTH-001 | Login page and error messages | Pending | |
-| AUTH-002 | Logout | Pending | |
-| AUTH-003 | Actions that ask for the password | Pending | |
-| TOKEN-001 | Download tokens | In Progress | |
-| TEST-001 | Unit tests | In Progress | 147 in the OIDC module |
-| TEST-002 | Security tests | In Progress | |
-| TEST-003 | UI tests | Pending | |
-| TEST-004 | End to end with Keycloak | In Progress | 17 of 17 pass on the clean build |
-| TEST-005 | Regression | In Progress | 2026-12-26, after phase 1: clean build passes; 862 security, 81 UI shell, 147 OIDC, 17 end to end, 0 failures |
-| DOC-001 | User and administrator guide | Pending | |
-| DOC-002 | Architecture documentation | In Progress | |
-| REL-001 | Repository check | Pending | |
-| REL-002 | Release candidate | Pending | |
+| UI-001 | Single Sign-On section | Completed | `ssoRoutes.test.jsx`; both interfaces checked in Chrome |
+| UI-002 | Settings page | Completed | `SingleSignOn.test.jsx`; `settingsAreSavedWithoutEverShowingTheSecret` end to end |
+| UI-003 | User list | Completed | `SingleSignOn.test.jsx`; checked in Chrome |
+| UI-004 | User page | Completed | `SingleSignOn.test.jsx`; `aDisabledUserIsOutAtOnceAndStaysOut`, `assignedRolesTakeEffectInAnOpenSession` end to end |
+| UI-005 | Group mapping page | Completed | `SingleSignOn.test.jsx`; `aChangedMappingAppliesToThoseWhoAreSignedIn` end to end |
+| UI-006 | Diagnostics page | Completed | `SingleSignOn.test.jsx`; checked in Chrome |
+| AUTH-001 | Login page and error messages | Completed | `SsoLogin.test.jsx`, `OidcServletTest`; `aCancelledLoginIsExplainedAndShowsUpInDiagnostics` end to end |
+| AUTH-002 | Logout | Completed | `OidcServletTest`; `logoutContinuesAtTheProviderWhenAskedTo` end to end |
+| AUTH-003 | Actions that ask for the password | Completed | Explained to SSO users, nothing bypassed; the message itself has no automated test |
+| TOKEN-001 | Download tokens | Completed | `OidcTokensTest`, `DownloadToken.test.jsx`; `aTokenDownloadsAndDoesNothingElse`, `aReplacedOrRevokedTokenStopsWorking` end to end |
+| TEST-001 | Unit tests | Completed | 282 in the OIDC module |
+| TEST-002 | Security tests | Completed | Every threat in SECURITY.md names a test, and each of them passes |
+| TEST-003 | UI tests | Completed | 26 new tests, 2142 in the classic UI, 14 357 in the shared UI |
+| TEST-004 | End to end with Keycloak | Completed | 32 of 32 pass on the final build; [TEST_REPORT.md](TEST_REPORT.md) |
+| TEST-005 | Regression | Completed | No failure caused by this fork; 9 upstream UI tests fail as they do without it; [TEST_REPORT.md](TEST_REPORT.md) |
+| DOC-001 | User and administrator guide | Completed | [Guide](../public/common/components/security/nexus-oauth2-plugin/README.md), [INSTALLATION.md](INSTALLATION.md) |
+| DOC-002 | Architecture documentation | Completed | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) |
+| REL-001 | Repository check | Completed | No real credential in any commit; licence headers complete; [THIRD_PARTY.md](THIRD_PARTY.md); `yarn.lock` added so that a clone builds |
+| REL-002 | Release candidate | Completed | [RELEASE_NOTES.md](RELEASE_NOTES.md), [CHANGELOG.md](CHANGELOG.md) |
