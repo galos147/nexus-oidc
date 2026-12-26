@@ -1,5 +1,7 @@
 # Installation
 
+To build and run with nothing but Docker, see [DOCKER.md](DOCKER.md).
+
 ## Build
 
 You need Git, JDK 25 and Maven 3.9, about 10 GB of disk space, and access to Maven Central and the npm registry. The
@@ -10,6 +12,8 @@ git clone https://github.com/galos147/nexus-oidc.git
 cd nexus-oidc
 mvn -Ppublic -DskipTests clean install
 ```
+
+On Linux, Node needs the library `libatomic1` (Debian, Ubuntu) or `libatomic` (Fedora, RHEL).
 
 On Windows, clone to a short path such as `C:\src`, and run `git config --global core.longpaths true` first.
 

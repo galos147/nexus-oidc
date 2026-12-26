@@ -1,0 +1,40 @@
+#
+# Sonatype Nexus (TM) Open Source Version
+# Copyright (c) 2008-present Sonatype, Inc.
+# All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+#
+# This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+# which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+#
+# Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+# of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+# Eclipse Foundation. All other trademarks are the property of their respective owners.
+#
+
+# Nexus and a test Keycloak together, to try single sign-on on this computer. Published test credentials: never use this
+# for real. How to use it: docs/DOCKER.md
+name: nexus-oidc-try
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HTTP_PORT: "8180"
+    ports:
+      - "127.0.0.1:8180:8180"
+      - "127.0.0.1:8081:8081" # of Nexus, which shares this network
+    volumes:
+      - ../public/common/components/security/nexus-oauth2-plugin/src/test/keycloak/nexus-realm.json:/opt/keycloak/data/import/nexus-realm.json:ro
+  nexus:
+    image: nexus-oidc:1.0.0-rc1
+    build: ..
+    # "localhost:8180" must be Keycloak for Nexus as it is for the browser
+    network_mode: service:keycloak
+    stop_grace_period: 2m
+    volumes:
+      - nexus-data:/nexus-data
+volumes:
+  nexus-data:

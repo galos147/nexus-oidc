@@ -1,0 +1,10 @@
+.git
+.yarn
+**/node_modules
+**/target
+docs
+docker/compose.yml
+Dockerfile
+.dockerignore
+**/.env
+**/*.log
