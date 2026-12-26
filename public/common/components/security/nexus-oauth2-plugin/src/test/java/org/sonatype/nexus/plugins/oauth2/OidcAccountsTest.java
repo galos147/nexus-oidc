@@ -1,0 +1,188 @@
+/*
+ * Sonatype Nexus (TM) Open Source Version
+ * Copyright (c) 2008-present Sonatype, Inc.
+ * All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+ *
+ * This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+ * which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+ *
+ * Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+ * of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+ * Eclipse Foundation. All other trademarks are the property of their respective owners.
+ */
+package org.sonatype.nexus.plugins.oauth2;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.sonatype.nexus.common.event.EventManager;
+import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
+import org.sonatype.nexus.security.anonymous.AnonymousConfiguration;
+import org.sonatype.nexus.security.anonymous.AnonymousManager;
+import org.sonatype.nexus.security.authz.AuthorizationConfigurationChanged;
+import org.sonatype.nexus.security.user.User;
+import org.sonatype.nexus.security.user.UserManager;
+import org.sonatype.nexus.security.user.UserSearchCriteria;
+import org.sonatype.nexus.testdb.DataSessionRule;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Account rules against a real database.
+ */
+public class OidcAccountsTest
+{
+  private static final String ISSUER = "https://idp.example.com";
+
+  @Rule
+  public DataSessionRule sessionRule = new DataSessionRule().access(OidcIdentityDAO.class);
+
+  private final EventManager eventManager = mock(EventManager.class);
+
+  private final UserManager localUsers = mock(UserManager.class);
+
+  private OidcIdentityStore store;
+
+  private OidcAccounts accounts;
+
+  @Before
+  public void setUp() {
+    store = new OidcIdentityStore(sessionRule);
+    store.setDependencies(eventManager);
+
+    when(localUsers.getSource()).thenReturn("default");
+    when(localUsers.searchUsers(any())).thenReturn(Set.of());
+
+    AnonymousConfiguration anonymous = mock(AnonymousConfiguration.class);
+    when(anonymous.getUserId()).thenReturn("guest");
+    AnonymousManager anonymousManager = mock(AnonymousManager.class);
+    when(anonymousManager.getConfiguration()).thenReturn(anonymous);
+
+    accounts = new OidcAccounts(store, () -> List.of(localUsers), anonymousManager, eventManager);
+  }
+
+  @Test
+  public void createsAnAccountOnFirstLogin() throws Exception {
+    assertThat(accounts.admit(identity("sub-1", "jdoe", "devs"))).isEqualTo("jdoe");
+
+    OidcIdentityData account = accounts.find("jdoe").orElseThrow();
+    assertThat(account.getIssuer()).isEqualTo(ISSUER);
+    assertThat(account.getSubject()).isEqualTo("sub-1");
+    assertThat(account.getGroupNames()).containsExactly("devs");
+    assertThat(account.getEmail()).isEqualTo("jdoe@example.com");
+  }
+
+  @Test
+  public void refusesALoginWithoutAnyMappedGroup() {
+    assertRefused(identity("sub-1", "jdoe"), Reason.NOT_AUTHORIZED);
+
+    assertThat(accounts.find("jdoe")).isEmpty();
+  }
+
+  @Test
+  public void losingAllGroupsAlsoRevokesWhatEarlierSessionsCouldDo() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    clearInvocations(eventManager);
+
+    assertRefused(identity("sub-1", "jdoe"), Reason.NOT_AUTHORIZED);
+
+    assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).isEmpty();
+    verify(eventManager).post(any(AuthorizationConfigurationChanged.class));
+  }
+
+  @Test
+  public void refusesTheNameOfALocalUserWhateverItsCase() {
+    User admin = new User();
+    admin.setUserId("Admin");
+    when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenReturn(Set.of(admin));
+
+    assertRefused(identity("sub-1", "admin", "admins"), Reason.USERNAME_COLLISION);
+
+    assertThat(accounts.find("admin")).isEmpty();
+  }
+
+  @Test
+  public void aLocalUserWhoseNameMerelyStartsTheSameIsNoCollision() throws Exception {
+    User other = new User();
+    other.setUserId("jdoe-admin");
+    when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenReturn(Set.of(other));
+
+    assertThat(accounts.admit(identity("sub-1", "jdoe", "devs"))).isEqualTo("jdoe");
+  }
+
+  @Test
+  public void refusesAnExistingAccountOnceALocalUserTakesItsName() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    User local = new User();
+    local.setUserId("jdoe");
+    when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenReturn(Set.of(local));
+
+    assertRefused(identity("sub-1", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+  }
+
+  @Test
+  public void refusesAnonymousNames() {
+    assertRefused(identity("sub-1", "anonymous", "devs"), Reason.USERNAME_COLLISION);
+    assertRefused(identity("sub-1", "guest", "devs"), Reason.USERNAME_COLLISION);
+  }
+
+  @Test
+  public void aReusedUsernameDoesNotTakeOverTheAccount() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "admins"));
+
+    assertRefused(identity("sub-2", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+
+    assertThat(accounts.find("jdoe").orElseThrow().getSubject()).isEqualTo("sub-1");
+  }
+
+  @Test
+  public void theSameSubjectAtAnotherIssuerIsAnotherPerson() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "admins"));
+    OidcIdentity other = new OidcIdentity("https://other.example.com", "sub-1", "jdoe", null, null, null, Set.of("devs"));
+
+    assertRefused(other, Reason.USERNAME_COLLISION);
+  }
+
+  @Test
+  public void aRenameAtTheProviderKeepsTheNexusAccount() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+
+    assertThat(accounts.admit(identity("sub-1", "jsmith", "devs"))).isEqualTo("jdoe");
+    assertThat(accounts.find("jsmith")).isEmpty();
+  }
+
+  @Test
+  public void refreshesPermissionsOnlyWhenGroupsChange() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    clearInvocations(eventManager);
+
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    verify(eventManager, never()).post(any(AuthorizationConfigurationChanged.class));
+
+    accounts.admit(identity("sub-1", "jdoe", "admins"));
+    verify(eventManager).post(any(AuthorizationConfigurationChanged.class));
+    assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).containsExactly("admins");
+  }
+
+  private void assertRefused(final OidcIdentity identity, final Reason reason) {
+    assertThatExceptionOfType(OidcLoginException.class)
+        .isThrownBy(() -> accounts.admit(identity))
+        .satisfies(e -> assertThat(e.getReason()).isEqualTo(reason));
+  }
+
+  private static OidcIdentity identity(final String subject, final String username, final String... groups) {
+    return new OidcIdentity(ISSUER, subject, username, "Jo", "Doe", username + "@example.com", Set.of(groups));
+  }
+}
