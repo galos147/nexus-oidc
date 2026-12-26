@@ -1,0 +1,325 @@
+/*
+ * Sonatype Nexus (TM) Open Source Version
+ * Copyright (c) 2008-present Sonatype, Inc.
+ * All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+ *
+ * This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+ * which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+ *
+ * Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+ * of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+ * Eclipse Foundation. All other trademarks are the property of their respective owners.
+ */
+package org.sonatype.nexus.plugins.oauth2;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.sonatype.nexus.common.event.EventManager;
+import org.sonatype.nexus.httpclient.HttpClientManager;
+import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
+import org.sonatype.nexus.security.authc.LoginEvent;
+import org.sonatype.nexus.security.realm.RealmManager;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
+import org.apache.shiro.authc.AuthenticationException;
+import org.apache.shiro.authc.AuthenticationToken;
+import org.apache.shiro.session.Session;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class OidcServletTest
+{
+  private final CloseableHttpClient http = HttpClients.createDefault();
+
+  private final OidcAccounts accounts = mock(OidcAccounts.class);
+
+  private final RealmManager realmManager = mock(RealmManager.class);
+
+  private final EventManager eventManager = mock(EventManager.class);
+
+  private final Subject subject = mock(Subject.class);
+
+  private StubIdentityProvider provider;
+
+  private Map<String, String> configuration;
+
+  private OidcServlet servlet;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    provider = new StubIdentityProvider();
+    configuration = provider.configuration();
+    servlet = newServlet();
+    when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(true);
+    when(accounts.admit(any())).thenAnswer(call -> call.<OidcIdentity>getArgument(0).username());
+    ThreadContext.bind(subject);
+  }
+
+  @AfterEach
+  void tearDown() throws Exception {
+    ThreadContext.unbindSubject();
+    provider.close();
+    http.close();
+  }
+
+  @Test
+  void loginRedirectsToTheProviderAndBindsTheBrowser() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+
+    assertThat(login.location()).startsWith(provider.issuer() + "/authorize?");
+    Cookie cookie = login.cookie();
+    assertThat(cookie.isHttpOnly()).isTrue();
+    assertThat(cookie.getAttribute("SameSite")).isEqualTo("Lax");
+    assertThat(cookie.getMaxAge()).isEqualTo(300);
+    // the browser learns nothing but an opaque handle
+    assertThat(login.location()).doesNotContain(cookie.getValue());
+  }
+
+  @Test
+  void theCookieIsHostBoundAndSecureWhenNexusIsServedOverHttps() throws Exception {
+    configuration.put("nexus.oidc.redirect-uri", "https://nexus.example.com/oidc/callback");
+    servlet = newServlet();
+
+    Cookie cookie = get("/login", Map.of(), null).cookie();
+
+    assertThat(cookie.getName()).startsWith("__Host-");
+    assertThat(cookie.getSecure()).isTrue();
+    assertThat(cookie.getPath()).isEqualTo("/");
+    assertThat(cookie.getDomain()).isNull();
+  }
+
+  @Test
+  void callbackLogsInAndReturnsToTheUi() throws Exception {
+    Exchange login = get("/login", Map.of("hash", List.of(base64("#browse/browse:maven"))), null);
+    Exchange callback = get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+
+    assertThat(callback.location()).isEqualTo("http://localhost:8081/#browse/browse:maven");
+    ArgumentCaptor<AuthenticationToken> token = ArgumentCaptor.forClass(AuthenticationToken.class);
+    verify(subject).login(token.capture());
+    assertThat(token.getValue()).isInstanceOf(OidcAuthenticationToken.class);
+    assertThat(token.getValue().getPrincipal()).isEqualTo("jdoe");
+    verify(eventManager).post(any(LoginEvent.class));
+    assertThat(callback.cookie().getMaxAge()).isZero();
+  }
+
+  @Test
+  void discardsAnyEarlierSessionBeforeLoggingIn() throws Exception {
+    when(subject.getSession(false)).thenReturn(mock(Session.class));
+
+    signIn();
+
+    InOrder order = inOrder(subject);
+    order.verify(subject).logout();
+    order.verify(subject).login(any());
+  }
+
+  @Test
+  void refusesACallbackFromABrowserThatDidNotStartTheLogin() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+    Map<String, List<String>> parameters = provider.signIn(URI.create(login.location()));
+
+    assertRefused(get("/callback", parameters, null), 400);
+  }
+
+  @Test
+  void refusesACallbackCarryingAnotherLoginsState() throws Exception {
+    Exchange attacker = get("/login", Map.of(), null);
+    Exchange victim = get("/login", Map.of(), null);
+
+    assertRefused(get("/callback", provider.signIn(URI.create(attacker.location())), victim.cookie()), 400);
+  }
+
+  @Test
+  void theCookieWorksOnlyOnce() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+    get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+    verify(subject, times(1)).login(any());
+
+    Exchange replay = get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+
+    assertThat(replay.status).isEqualTo(400);
+    verify(subject, times(1)).login(any());
+  }
+
+  @Test
+  void aRefusedAccountIsNotLoggedInAndLearnsNoDetails() throws Exception {
+    doThrow(new OidcLoginException(Reason.USERNAME_COLLISION, "secret detail")).when(accounts).admit(any());
+
+    Exchange callback = signIn();
+
+    assertRefused(callback, 403);
+    assertThat(callback.body.toString()).doesNotContain("secret detail", "COLLISION").contains("Reference");
+    verify(subject, never()).logout();
+  }
+
+  @Test
+  void anInvalidTokenIsRefused() throws Exception {
+    provider.claims = claims -> claims.audience("other");
+
+    assertRefused(signIn(), 401);
+  }
+
+  @Test
+  void aRealmRefusalIsReportedAsFailure() throws Exception {
+    doThrow(new AuthenticationException()).when(subject).login(any());
+
+    Exchange callback = signIn();
+
+    assertThat(callback.status).isEqualTo(403);
+    verify(eventManager, never()).post(any(LoginEvent.class));
+  }
+
+  @Test
+  void isUnavailableWhileTheRealmIsNotEnabled() throws Exception {
+    when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(false);
+
+    assertRefused(get("/login", Map.of(), null), 503);
+    assertRefused(get("/callback", Map.of(), null), 503);
+  }
+
+  @Test
+  void isUnavailableWithInvalidSettings() throws Exception {
+    configuration.remove("nexus.oidc.issuer");
+    servlet = newServlet();
+
+    assertRefused(get("/login", Map.of(), null), 503);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "https://attacker.example.com/", "//attacker.example.com", "/\\attacker", "#a\r\nSet-Cookie: x=y", "#<script>",
+      "@attacker.example.com", ".attacker.example.com"})
+  void onlyReturnsToLocationsInsideTheUi(final String target) throws Exception {
+    Exchange login = get("/login", Map.of("hash", List.of(base64(target))), null);
+    Exchange callback = get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+
+    assertThat(callback.location()).isEqualTo("http://localhost:8081/");
+  }
+
+  @Test
+  void toleratesAHashThatIsNotBase64() throws Exception {
+    assertThat(get("/login", Map.of("hash", List.of("%%%")), null).location()).startsWith(provider.issuer());
+  }
+
+  @Test
+  void responsesAreNeitherCachedNorLeakedThroughReferrer() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+
+    verify(login.response).setHeader("Cache-Control", "no-store");
+    verify(login.response).setHeader("Referrer-Policy", "no-referrer");
+  }
+
+  @Test
+  void unknownPathsAreNotFound() throws Exception {
+    assertThat(get("/other", Map.of(), null).status).isEqualTo(404);
+  }
+
+  @Test
+  void theLoginButtonAppearsOnlyWhenLoginCanWork() {
+    OidcStateContributor state = new OidcStateContributor(new OidcSettings(configuration::get), realmManager);
+    assertThat(state.getState()).containsEntry("oauth2Enabled", true);
+
+    when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(false);
+    assertThat(state.getState()).containsEntry("oauth2Enabled", false);
+
+    when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(true);
+    assertThat(new OidcStateContributor(new OidcSettings(name -> null), realmManager).getState())
+        .containsEntry("oauth2Enabled", false);
+  }
+
+  private OidcServlet newServlet() {
+    HttpClientManager httpClientManager = mock(HttpClientManager.class);
+    when(httpClientManager.create(any())).thenReturn(http);
+    return new OidcServlet(new OidcSettings(configuration::get), httpClientManager, accounts, realmManager,
+        eventManager);
+  }
+
+  private Exchange signIn() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+    return get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+  }
+
+  private void assertRefused(final Exchange exchange, final int status) throws Exception {
+    assertThat(exchange.status).isEqualTo(status);
+    verify(exchange.response, never()).sendRedirect(anyString());
+    verify(subject, never()).login(any());
+  }
+
+  private static String base64(final String value) {
+    return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private Exchange get(final String path, final Map<String, List<String>> parameters, final Cookie cookie)
+      throws Exception
+  {
+    HttpServletRequest request = mock(HttpServletRequest.class);
+    when(request.getPathInfo()).thenReturn(path);
+    Map<String, String[]> all = new HashMap<>();
+    parameters.forEach((name, values) -> all.put(name, values.toArray(String[]::new)));
+    when(request.getParameterMap()).thenReturn(all);
+    when(request.getCookies()).thenReturn(cookie == null ? null : new Cookie[]{cookie});
+
+    Exchange exchange = new Exchange();
+    servlet.doGet(request, exchange.response);
+    return exchange;
+  }
+
+  /** Records what the servlet answered. */
+  private static class Exchange
+  {
+    final HttpServletResponse response = mock(HttpServletResponse.class);
+
+    final StringWriter body = new StringWriter();
+
+    int status;
+
+    Exchange() throws Exception {
+      when(response.getWriter()).thenReturn(new PrintWriter(body, true));
+      doAnswer(call -> status = call.getArgument(0)).when(response).setStatus(
+          anyInt());
+    }
+
+    String location() throws Exception {
+      ArgumentCaptor<String> location = ArgumentCaptor.forClass(String.class);
+      verify(response).sendRedirect(location.capture());
+      return location.getValue();
+    }
+
+    Cookie cookie() {
+      ArgumentCaptor<Cookie> cookie = ArgumentCaptor.forClass(Cookie.class);
+      verify(response).addCookie(cookie.capture());
+      return cookie.getValue();
+    }
+  }
+}
