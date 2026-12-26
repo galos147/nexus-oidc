@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -49,7 +51,7 @@ class OidcClientTest
 
   private OidcClient client;
 
-  private final PendingLogin pending = PendingLogin.create("#browse");
+  private final PendingLogin pending = PendingLogin.create(null, "#browse");
 
   @BeforeEach
   void setUp() throws Exception {
@@ -77,8 +79,7 @@ class OidcClientTest
 
   @Test
   void keepsOnlyGroupsTheAdministratorMapped() throws Exception {
-    // the token also carries "unmapped" and "nx-admin", the ID of a real Nexus role
-    assertThat(login().groups()).isEqualTo(Set.of("nexus-devs"));
+    assertThat(login().groups()).isEqualTo(Set.of("nexus-devs", "unmapped", "nx-admin"));
   }
 
   @Test
@@ -222,6 +223,16 @@ class OidcClientTest
   }
 
   @Test
+  void anEndlessGroupListNeitherFillsTheDatabaseNorHidesAMappedGroup() throws Exception {
+    List<String> many = new ArrayList<>(IntStream.range(0, 2000).mapToObj(i -> "group-" + i).toList());
+    many.add("x".repeat(256));
+    many.add("nexus-admins");
+    provider.claims = claims -> claims.claim("groups", many);
+
+    assertThat(login().groups()).hasSize(501).contains("nexus-admins").doesNotContain("x".repeat(256));
+  }
+
+  @Test
   void toleratesAMinuteOfClockDifferenceAndNoMore() throws Exception {
     provider.claims = claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(30)));
     assertThat(login().subject()).isEqualTo("subject-1");
@@ -272,7 +283,7 @@ class OidcClientTest
   @Test
   void aCodeCannotBeRedeemedWithAnotherVerifier() throws Exception {
     Map<String, List<String>> callback = provider.signIn(client.authorizationUri(pending));
-    PendingLogin other = new PendingLogin(pending.state(), pending.nonce(), PendingLogin.create("").verifier(), "");
+    PendingLogin other = new PendingLogin(null, pending.state(), pending.nonce(), PendingLogin.create(null, "").verifier(), "");
 
     assertThatExceptionOfType(OidcLoginException.class)
         .isThrownBy(() -> client.redeem(callback, other))

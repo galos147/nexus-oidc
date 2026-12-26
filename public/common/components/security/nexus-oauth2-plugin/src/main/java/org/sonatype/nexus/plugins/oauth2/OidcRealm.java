@@ -22,6 +22,7 @@ import org.sonatype.nexus.security.authz.PrincipalPermissionsCacheFactory;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.SimpleAuthenticationInfo;
+import org.apache.shiro.authc.DisabledAccountException;
 import org.apache.shiro.authc.UnknownAccountException;
 import org.apache.shiro.authc.credential.AllowAllCredentialsMatcher;
 import org.apache.shiro.authz.AuthorizationInfo;
@@ -46,18 +47,18 @@ class OidcRealm
 {
   static final String NAME = "OAuth2Realm";
 
-  private final OidcSettings settings;
+  private final OidcRoles roles;
 
   private final OidcIdentityStore store;
 
   @Autowired
   OidcRealm(
-      final OidcSettings settings,
+      final OidcRoles roles,
       final OidcIdentityStore store,
       final PrincipalPermissionsCacheFactory principalPermissionsCacheFactory)
   {
     super(NAME, principalPermissionsCacheFactory);
-    this.settings = requireNonNull(settings);
+    this.roles = requireNonNull(roles);
     this.store = requireNonNull(store);
     setAuthenticationTokenClass(OidcAuthenticationToken.class);
     // the credential, the provider's signature, was verified before the token could be created
@@ -68,11 +69,13 @@ class OidcRealm
   @Override
   protected AuthenticationInfo doGetAuthenticationInfo(final AuthenticationToken token) {
     OidcAuthenticationToken oidcToken = (OidcAuthenticationToken) token;
-    String userId = store.read(oidcToken.getIssuer(), oidcToken.getSubject())
-        .map(OidcIdentityData::getUserId)
-        .filter(oidcToken.getPrincipal()::equals)
+    OidcIdentityData account = store.read(oidcToken.getIssuer(), oidcToken.getSubject())
+        .filter(found -> oidcToken.getPrincipal().equals(found.getUserId()))
         .orElseThrow(() -> new UnknownAccountException("No matching OIDC account"));
-    return new SimpleAuthenticationInfo(userId, oidcToken.getCredentials(), NAME);
+    if (!roles.maySignIn(account)) {
+      throw new DisabledAccountException("The OIDC account is disabled or has no role");
+    }
+    return new SimpleAuthenticationInfo(account.getUserId(), oidcToken.getCredentials(), NAME);
   }
 
   /**
@@ -85,6 +88,6 @@ class OidcRealm
       return null;
     }
     Optional<OidcIdentityData> account = store.read(userIds.iterator().next().toString());
-    return account.isEmpty() ? null : new SimpleAuthorizationInfo(settings.rolesOf(account.get()));
+    return account.isEmpty() ? null : new SimpleAuthorizationInfo(roles.of(account.get()));
   }
 }

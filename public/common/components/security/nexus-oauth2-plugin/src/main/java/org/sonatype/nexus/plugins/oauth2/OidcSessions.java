@@ -13,7 +13,9 @@
 package org.sonatype.nexus.plugins.oauth2;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import org.apache.shiro.nexus.NexusWebSessionManager;
@@ -59,6 +61,34 @@ class OidcSessions
       log.info("Ended {} OIDC session(s) that reached the maximum lifetime", ended);
     }
     return ended;
+  }
+
+  /** Ends the sessions of users who would not get in any more, given the user ID. */
+  int endWithoutAccess(final Predicate<String> hasAccess) {
+    Map<String, Boolean> known = new HashMap<>();
+    int ended = end(session -> {
+      String userId = userIdOf(session);
+      return userId != null && !known.computeIfAbsent(userId, hasAccess::test);
+    });
+    if (ended > 0) {
+      log.info("Ended {} OIDC session(s) of users who no longer have access", ended);
+    }
+    return ended;
+  }
+
+  int countOf(final String userId) {
+    int count = 0;
+    for (Session session : List.copyOf(sessionManager.getSessionDAO().getActiveSessions())) {
+      try {
+        if (userId.equals(userIdOf(session))) {
+          count++;
+        }
+      }
+      catch (InvalidSessionException e) {
+        log.trace("Session has already ended", e);
+      }
+    }
+    return count;
   }
 
   private int end(final Predicate<Session> condition) {

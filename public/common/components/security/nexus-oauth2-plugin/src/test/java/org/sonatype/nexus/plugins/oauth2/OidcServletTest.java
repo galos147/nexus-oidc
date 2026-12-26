@@ -21,6 +21,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.httpclient.HttpClientManager;
@@ -251,6 +252,34 @@ class OidcServletTest
   }
 
   @Test
+  void changedSettingsApplyToTheNextLoginAndVoidPendingOnes() throws Exception {
+    OidcSettings changing = mock(OidcSettings.class);
+    when(changing.isEnabled()).thenReturn(true);
+    Optional<OidcConfiguration> before = TestSettings.of(configuration::get).get();
+    when(changing.get()).thenReturn(before);
+    servlet = newServlet(changing);
+    Exchange pending = get("/login", Map.of(), null);
+
+    try (StubIdentityProvider another = new StubIdentityProvider()) {
+      Map<String, String> changed = another.configuration();
+      Optional<OidcConfiguration> after = TestSettings.of(changed::get).get();
+      when(changing.get()).thenReturn(after);
+
+      // the code of the former provider must not be sent to the new one
+      assertRefused(get("/callback", provider.signIn(URI.create(pending.location())), pending.cookie()), 400);
+      assertThat(get("/login", Map.of(), null).location()).startsWith(another.issuer() + "/authorize?");
+    }
+  }
+
+  @Test
+  void doesNotExistWhileSwitchedOff() throws Exception {
+    servlet = newServlet(mock(OidcSettings.class));
+
+    assertRefused(get("/login", Map.of(), null), 404);
+    assertRefused(get("/callback", Map.of(), null), 404);
+  }
+
+  @Test
   void isUnavailableWithInvalidSettings() throws Exception {
     configuration.remove("nexus.oidc.issuer");
     servlet = newServlet();
@@ -301,6 +330,10 @@ class OidcServletTest
   }
 
   private OidcServlet newServlet() {
+    return newServlet(TestSettings.of(configuration::get));
+  }
+
+  private OidcServlet newServlet(final OidcSettings settings) {
     HttpClientManager httpClientManager = mock(HttpClientManager.class);
     // as Nexus does it: apply the customizer to a plan, then build the client
     when(httpClientManager.create(any())).thenAnswer(call -> {
@@ -308,7 +341,7 @@ class OidcServletTest
       call.<HttpClientPlan.Customizer>getArgument(0).customize(plan);
       return plan.getClient().setDefaultRequestConfig(plan.getRequest().build()).build();
     });
-    return new OidcServlet(TestSettings.of(configuration::get), httpClientManager, accounts, realmManager,
+    return new OidcServlet(settings, httpClientManager, accounts, realmManager,
         eventManager);
   }
 

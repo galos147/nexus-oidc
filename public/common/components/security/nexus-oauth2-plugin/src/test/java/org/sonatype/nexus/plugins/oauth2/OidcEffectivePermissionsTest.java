@@ -57,7 +57,7 @@ class OidcEffectivePermissionsTest
     PrincipalPermissionsCacheFactory caches =
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1);
 
-    OidcRealm oidc = new OidcRealm(settings, store, caches);
+    OidcRealm oidc = new OidcRealm(TestSettings.roles(settings), store, caches);
     oidc.setRolePermissionResolver(role -> List.of(new WildcardPermission("role:" + role)));
     DefaultRoleRealm defaultRole = new DefaultRoleRealm(caches,
         new StaticListableBeanFactory(Map.of("oidc", new OidcDefaultRoleExemption()))
@@ -113,6 +113,7 @@ class OidcEffectivePermissionsTest
   private PrincipalCollection oidcUser(final String userId, final String... groups) {
     OidcIdentityData account = new OidcIdentityData();
     account.setUserId(userId);
+    account.setIssuer("https://idp.example.com");
     account.setGroupNames(Set.of(groups));
     when(store.read(userId)).thenReturn(Optional.of(account));
     return new SimplePrincipalCollection(userId, OidcRealm.NAME);

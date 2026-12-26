@@ -28,6 +28,7 @@ class OidcLoginException
     INVALID_USERNAME(403),
     USERNAME_COLLISION(403),
     NOT_AUTHORIZED(403),
+    ACCOUNT_DISABLED(403),
     INTERNAL_ERROR(500);
 
     private final int status;

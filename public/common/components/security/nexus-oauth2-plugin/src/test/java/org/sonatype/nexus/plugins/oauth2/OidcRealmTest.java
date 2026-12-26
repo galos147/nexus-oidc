@@ -30,6 +30,7 @@ import org.sonatype.nexus.security.user.UserSearchCriteria;
 import org.sonatype.nexus.security.user.UserStatus;
 
 import org.apache.shiro.authc.AuthenticationInfo;
+import org.apache.shiro.authc.DisabledAccountException;
 import org.apache.shiro.authc.UnknownAccountException;
 import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authz.permission.WildcardPermission;
@@ -56,6 +57,8 @@ class OidcRealmTest
 
   private OidcIdentityData account;
 
+  private OidcRoles roles;
+
   private OidcRealm realm;
 
   private OidcUserManager userManager;
@@ -79,12 +82,13 @@ class OidcRealmTest
         "nexus.oidc.client-id", "nexus",
         "NEXUS_OIDC_CLIENT_SECRET", "secret",
         "nexus.oidc.redirect-uri", "https://nexus.example.com/oidc/callback",
-        "nexus.oidc.group-role-mapping", "devs=dev,reader"))::get);
+        "nexus.oidc.group-role-mapping", "devs=dev,reader,deleted-role"))::get);
 
-    realm = new OidcRealm(settings, store,
+    roles = TestSettings.roles(settings);
+    realm = new OidcRealm(roles, store,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
     realm.setRolePermissionResolver(role -> List.of(new WildcardPermission("role:" + role)));
-    userManager = new OidcUserManager(settings, store, securityConfiguration, mock(EventManager.class));
+    userManager = new OidcUserManager(settings, roles, store, securityConfiguration, mock(EventManager.class));
   }
 
   @Test
@@ -133,6 +137,29 @@ class OidcRealmTest
   }
 
   @Test
+  void aDisabledAccountCannotSignInAndHasNoRoles() throws Exception {
+    account.setEnabled(false);
+
+    assertThatExceptionOfType(DisabledAccountException.class)
+        .isThrownBy(() -> realm.getAuthenticationInfo(token("sub-1", "jdoe")));
+    assertThat(realm.isPermitted(principals("jdoe", OidcRealm.NAME), "role:dev")).isFalse();
+    assertThat(userManager.getUser("jdoe").getStatus()).isEqualTo(UserStatus.disabled);
+  }
+
+  @Test
+  void anAccountOfAnEarlierProviderHasNoRoles() {
+    account.setIssuer("https://former.example.com");
+
+    assertThat(realm.isPermitted(principals("jdoe", OidcRealm.NAME), "role:dev")).isFalse();
+    assertThat(roles.maySignIn(account)).isFalse();
+  }
+
+  @Test
+  void aDeletedRoleGrantsNothing() {
+    assertThat(roles.of(account)).containsExactlyInAnyOrder("dev", "reader");
+  }
+
+  @Test
   void theTokenDoesNotRevealTheSubject() {
     assertThat(token("sub-1", "jdoe").toString()).doesNotContain("sub-1");
   }
@@ -140,7 +167,7 @@ class OidcRealmTest
   @Test
   void invalidSettingsDisableTheRealmInsteadOfBreakingStartup() {
     OidcSettings broken = TestSettings.of(name -> null);
-    OidcRealm disabled = new OidcRealm(broken, store,
+    OidcRealm disabled = new OidcRealm(TestSettings.roles(broken), store,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
 
     assertThat(broken.get()).isEmpty();

@@ -224,6 +224,20 @@ public class OidcSettingsTest
   }
 
   @Test
+  public void aSecretThatIsUnreadableForNowIsNotSentToAnotherIssuerLater() {
+    settings().save(valid(), "s3cr3t".toCharArray());
+    when(secrets.from(any())).thenThrow(new IllegalStateException("temporarily unavailable"));
+    OidcSettings restarted = settings();
+    OidcSettingsData moved = valid();
+    moved.setIssuer("https://attacker.example.com");
+    moved.setEnabled(false);
+
+    assertInvalid(restarted, moved, null, "clientSecret");
+
+    assertThat(store.load().orElseThrow().getIssuer()).isEqualTo("https://idp.example.com");
+  }
+
+  @Test
   public void changingTheReturnedDataDoesNotChangeTheSettings() {
     OidcSettings settings = settings();
     settings.save(valid(), "s3cr3t".toCharArray());

@@ -137,7 +137,9 @@ class OidcSettings
     State current = state();
     OidcSettingsData data = update.copy();
     data.setGroupRoles(current.data().getGroupRoles());
-    if (newSecret == null && current.secret() != null && !same(current.data().getIssuer(), data.getIssuer())) {
+    // also when it cannot be read at the moment, because that may change
+    boolean hasSecret = current.secret() != null || current.data().getClientSecret() != null;
+    if (newSecret == null && hasSecret && !same(current.data().getIssuer(), data.getIssuer())) {
       // whoever runs the new issuer would be sent the secret at the next login
       throw new InvalidSettingException(OidcConfiguration.CLIENT_SECRET_ENV,
           "must be entered again when the issuer changes", false);
@@ -319,13 +321,5 @@ class OidcSettings
 
   private static boolean same(@Nullable final String one, @Nullable final String other) {
     return one != null && other != null && one.trim().equals(other.trim());
-  }
-
-  /** Nexus role IDs currently mapped to the account's groups. */
-  Set<String> rolesOf(final OidcIdentityData account) {
-    Set<String> roles = new LinkedHashSet<>();
-    get().ifPresent(configuration -> account.getGroupNames()
-        .forEach(group -> roles.addAll(configuration.groupRoles().getOrDefault(group, Set.of()))));
-    return roles;
   }
 }

@@ -12,6 +12,8 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import javax.annotation.Nullable;
+
 import com.nimbusds.oauth2.sdk.id.State;
 import com.nimbusds.oauth2.sdk.pkce.CodeVerifier;
 import com.nimbusds.openid.connect.sdk.Nonce;
@@ -19,12 +21,18 @@ import com.nimbusds.openid.connect.sdk.Nonce;
 /**
  * Secrets of one login attempt, kept on the server between the redirect to the provider and its callback.
  *
+ * @param configuration the settings under which the login was started
  * @param returnTo UI fragment to open afterwards, already validated
  */
-record PendingLogin(State state, Nonce nonce, CodeVerifier verifier, String returnTo)
+record PendingLogin(
+    @Nullable OidcConfiguration configuration,
+    State state,
+    Nonce nonce,
+    CodeVerifier verifier,
+    String returnTo)
 {
-  static PendingLogin create(final String returnTo) {
-    return new PendingLogin(new State(32), new Nonce(32), new CodeVerifier(), returnTo);
+  static PendingLogin create(@Nullable final OidcConfiguration configuration, final String returnTo) {
+    return new PendingLogin(configuration, new State(32), new Nonce(32), new CodeVerifier(), returnTo);
   }
 
   @Override

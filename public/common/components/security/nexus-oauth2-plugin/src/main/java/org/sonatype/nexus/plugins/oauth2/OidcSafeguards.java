@@ -28,7 +28,7 @@ import static org.sonatype.nexus.common.app.ManagedLifecycle.Phase.TASKS;
 
 /**
  * Keeps two promises while OIDC is enabled: restarting Nexus always brings back local login, and no OIDC session
- * outlives the configured lifetime. The second one matters because the provider does not tell Nexus about disabled
+ * outlives the configured lifetime or its user's access. The second one matters because the provider does not tell Nexus about disabled
  * users, and an open browser tab alone keeps a session from timing out.
  */
 @Component
@@ -47,6 +47,8 @@ class OidcSafeguards
 
   private final OidcSessions sessions;
 
+  private final OidcAccounts accounts;
+
   private final PeriodicJobService periodicJobService;
 
   private PeriodicJob job;
@@ -56,26 +58,25 @@ class OidcSafeguards
       final OidcSettings settings,
       final RealmManager realmManager,
       final OidcSessions sessions,
+      final OidcAccounts accounts,
       final PeriodicJobService periodicJobService)
   {
     this.settings = requireNonNull(settings);
     this.realmManager = requireNonNull(realmManager);
     this.sessions = requireNonNull(sessions);
+    this.accounts = requireNonNull(accounts);
     this.periodicJobService = requireNonNull(periodicJobService);
   }
 
   @Override
   protected void doStart() {
     // also with invalid OIDC settings: that is when local login is needed most
-    if (!realmManager.isRealmEnabled(LOCAL_REALM)) {
+    if (settings.isEnabled() && !realmManager.isRealmEnabled(LOCAL_REALM)) {
       log.warn("Activating realm {}: local login must remain available as a way back in", LOCAL_REALM);
       realmManager.enableRealm(LOCAL_REALM);
     }
-
     periodicJobService.startUsing();
-    settings.get()
-        .map(OidcConfiguration::sessionLifetime)
-        .ifPresent(lifetime -> job = periodicJobService.schedule(() -> endOldSessions(lifetime), CHECK_INTERVAL));
+    job = periodicJobService.schedule(this::checkSessions, CHECK_INTERVAL);
   }
 
   @Override
@@ -87,12 +88,18 @@ class OidcSafeguards
     periodicJobService.stopUsing();
   }
 
-  private void endOldSessions(final Duration lifetime) {
+  private void checkSessions() {
+    attempt(() -> settings.get().map(OidcConfiguration::sessionLifetime).ifPresent(sessions::endOlderThan));
+    // changes made here already act at once; this catches a login that was in progress, and deleted roles
+    attempt(() -> sessions.endWithoutAccess(accounts::hasAccess));
+  }
+
+  private void attempt(final Runnable check) {
     try {
-      sessions.endOlderThan(lifetime);
+      check.run();
     }
     catch (RuntimeException e) { // NOSONAR a failed run must not cancel the following ones
-      log.error("Could not end old OIDC sessions", e);
+      log.error("Could not check OIDC sessions", e);
     }
   }
 }

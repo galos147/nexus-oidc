@@ -34,5 +34,7 @@ public interface OidcIdentityDAO
 
   boolean update(OidcIdentityData identity);
 
+  boolean setEnabled(@Param("userId") String userId, @Param("enabled") boolean enabled);
+
   boolean delete(@Param("userId") String userId);
 }

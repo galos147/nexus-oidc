@@ -32,7 +32,8 @@ import org.springframework.stereotype.Component;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Presents OIDC accounts as Nexus users. They are maintained by logging in; an administrator can only delete them.
+ * Presents OIDC accounts as Nexus users. They are maintained by logging in and on the single
+ * sign-on pages; here they can only be deleted.
  */
 @Component
 @ConditionalOnOidcAvailable
@@ -44,6 +45,8 @@ class OidcUserManager
 
   private final OidcSettings settings;
 
+  private final OidcRoles roles;
+
   private final OidcIdentityStore store;
 
   private final SecurityConfigurationManager securityConfiguration;
@@ -51,12 +54,14 @@ class OidcUserManager
   @Autowired
   OidcUserManager(
       final OidcSettings settings,
+      final OidcRoles roles,
       final OidcIdentityStore store,
       final SecurityConfigurationManager securityConfiguration,
       final EventManager eventManager)
   {
     super(eventManager);
     this.settings = requireNonNull(settings);
+    this.roles = requireNonNull(roles);
     this.store = requireNonNull(store);
     this.securityConfiguration = requireNonNull(securityConfiguration);
   }
@@ -126,9 +131,9 @@ class OidcUserManager
     user.setFirstName(account.getFirstName());
     user.setLastName(account.getLastName());
     user.setEmailAddress(account.getEmail());
-    user.setStatus(UserStatus.active);
+    user.setStatus(account.isEnabled() ? UserStatus.active : UserStatus.disabled);
     user.setReadOnly(true);
-    settings.rolesOf(account).forEach(role -> user.addRole(new RoleIdentifier(SOURCE, role)));
+    roles.of(account).forEach(role -> user.addRole(new RoleIdentifier(SOURCE, role)));
     return user;
   }
 }

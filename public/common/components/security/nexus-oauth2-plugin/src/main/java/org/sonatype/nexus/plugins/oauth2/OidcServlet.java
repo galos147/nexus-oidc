@@ -88,6 +88,9 @@ class OidcServlet
 
   private transient OidcClient client;
 
+  /** What {@link #client} was made from. */
+  private transient OidcConfiguration clientConfiguration;
+
   @Autowired
   OidcServlet(
       final OidcSettings settings,
@@ -112,7 +115,10 @@ class OidcServlet
 
     String path = request.getPathInfo();
     try {
-      if ("/login".equals(path)) {
+      if (!settings.isEnabled()) {
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+      }
+      else if ("/login".equals(path)) {
         login(request, response);
       }
       else if ("/callback".equals(path)) {
@@ -136,7 +142,7 @@ class OidcServlet
       throws IOException, OidcLoginException
   {
     OidcConfiguration config = requireUsable();
-    PendingLogin login = PendingLogin.create(uiFragment(request.getParameterMap().get("hash")));
+    PendingLogin login = PendingLogin.create(config, uiFragment(request.getParameterMap().get("hash")));
     String location = client(config).authorizationUri(login).toString();
     response.addCookie(cookie(config, pendingLogins.add(login), (int) PendingLoginStore.LIFETIME.toSeconds()));
     response.sendRedirect(location);
@@ -149,8 +155,10 @@ class OidcServlet
     String handle = handle(config, request);
     response.addCookie(cookie(config, "", 0));
     PendingLogin login = pendingLogins.consume(handle)
+        // a code issued by one provider is not to be shown to another
+        .filter(pending -> pending.configuration() == config)
         .orElseThrow(() -> new OidcLoginException(Reason.INVALID_STATE,
-            "This browser has no pending login, or it expired or was already used"));
+            "This browser has no pending login, or it expired, was already used or the settings have changed"));
 
     Map<String, List<String>> parameters = request.getParameterMap()
         .entrySet()
@@ -189,7 +197,8 @@ class OidcServlet
   }
 
   private synchronized OidcClient client(final OidcConfiguration config) {
-    if (client == null) {
+    if (client == null || clientConfiguration != config) {
+      clientConfiguration = config;
       client = new OidcClient(config, new ApacheHttpSender(httpClientManager.create(plan -> {
         plan.getClient().setConnectionManager(UnloggedConnections.newManager(READ_TIMEOUT_MILLIS));
         plan.getRequest()

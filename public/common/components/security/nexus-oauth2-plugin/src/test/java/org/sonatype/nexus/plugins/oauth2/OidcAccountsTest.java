@@ -12,6 +12,10 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import java.sql.Connection;
+import java.sql.Statement;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -23,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.sonatype.nexus.common.event.EventManager;
+import org.sonatype.nexus.datastore.api.DataSession;
 import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
 import org.sonatype.nexus.security.anonymous.AnonymousConfiguration;
 import org.sonatype.nexus.security.anonymous.AnonymousManager;
@@ -38,6 +43,7 @@ import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -68,6 +74,8 @@ public class OidcAccountsTest
 
   private OidcAccounts accounts;
 
+  private final AnonymousManager anonymousManager = mock(AnonymousManager.class);
+
   @Before
   public void setUp() {
     store = new OidcIdentityStore(sessionRule);
@@ -78,10 +86,9 @@ public class OidcAccountsTest
 
     AnonymousConfiguration anonymous = mock(AnonymousConfiguration.class);
     when(anonymous.getUserId()).thenReturn("guest");
-    AnonymousManager anonymousManager = mock(AnonymousManager.class);
     when(anonymousManager.getConfiguration()).thenReturn(anonymous);
 
-    accounts = new OidcAccounts(store, () -> List.of(localUsers), anonymousManager, eventManager, sessions);
+    accounts = accountsAt(ISSUER);
   }
 
   @Test
@@ -112,6 +119,84 @@ public class OidcAccountsTest
     assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).isEmpty();
     verify(eventManager).post(any(AuthorizationConfigurationChanged.class));
     verify(sessions).endAllOf(eq("jdoe"), anyString());
+  }
+
+  @Test
+  public void aGroupMappedToADeletedRoleLetsNobodyIn() {
+    assertRefused(identity("sub-1", "jdoe", "stale"), Reason.NOT_AUTHORIZED);
+
+    assertThat(accounts.find("jdoe")).isEmpty();
+  }
+
+  @Test
+  public void groupsNamedLikeRolesLetNobodyIn() {
+    assertRefused(identity("sub-1", "jdoe", "nx-admin", "dev"), Reason.NOT_AUTHORIZED);
+  }
+
+  @Test
+  public void remembersAllGroupsAndWhenTheAccountWasCreatedAndUsed() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs", "unmapped"));
+    OidcIdentityData first = accounts.find("jdoe").orElseThrow();
+    assertThat(first.getGroupNames()).containsExactlyInAnyOrder("devs", "unmapped");
+    assertThat(first.getCreated()).isCloseTo(OffsetDateTime.now(), within(1, ChronoUnit.MINUTES));
+    assertThat(first.getLastLogin()).isEqualTo(first.getCreated());
+
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+
+    OidcIdentityData second = accounts.find("jdoe").orElseThrow();
+    assertThat(second.getCreated()).isEqualTo(first.getCreated());
+    assertThat(second.getLastLogin()).isAfterOrEqualTo(first.getLastLogin());
+  }
+
+  @Test
+  public void aDisabledAccountIsRefusedUntilItIsEnabledAgain() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "admins"));
+
+    accounts.setEnabled("jdoe", false);
+    verify(sessions).endAllOf(eq("jdoe"), anyString());
+    assertRefused(identity("sub-1", "jdoe", "admins"), Reason.ACCOUNT_DISABLED);
+    // the refused login has not enabled it again
+    assertThat(accounts.find("jdoe").orElseThrow().isEnabled()).isFalse();
+
+    accounts.setEnabled("jdoe", true);
+    assertThat(accounts.admit(identity("sub-1", "jdoe", "admins"))).isEqualTo("jdoe");
+  }
+
+  @Test
+  public void aLoginInProgressCannotUndoDisabling() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    OidcIdentityData readBefore = store.read("jdoe").orElseThrow();
+
+    accounts.setEnabled("jdoe", false);
+    store.update(readBefore);
+
+    assertThat(accounts.find("jdoe").orElseThrow().isEnabled()).isFalse();
+  }
+
+  @Test
+  public void anUnknownAccountCannotBeDisabled() {
+    assertThat(accounts.setEnabled("nobody", false)).isFalse();
+  }
+
+  @Test
+  public void tablesOfEarlierVersionsGainTheNewColumns() throws Exception {
+    try (Connection connection = sessionRule.openConnection("nexus"); Statement sql = connection.createStatement()) {
+      for (String column : List.of("enabled", "created", "last_login")) {
+        sql.execute("ALTER TABLE oidc_identity DROP COLUMN " + column);
+      }
+      sql.execute("INSERT INTO oidc_identity (user_id, issuer, subject, group_names) VALUES ('old', 'i', 's', "
+            + "'[]' FORMAT JSON)");
+      connection.commit();
+    }
+    try (DataSession<?> session = sessionRule.openSession("nexus")) {
+      session.access(OidcIdentityDAO.class).createSchema();
+      session.getTransaction().commit();
+    }
+
+    OidcIdentityData old = store.read("old").orElseThrow();
+    assertThat(old.isEnabled()).isTrue();
+    assertThat(old.getCreated()).isNull();
+    assertThat(old.getLastLogin()).isNull();
   }
 
   @Test
@@ -256,7 +341,11 @@ public class OidcAccountsTest
     accounts.admit(identity("sub-1", "jdoe", "admins"));
     OidcIdentity other = new OidcIdentity("https://other.example.com", "sub-1", "jdoe", null, null, null, Set.of("devs"));
 
+    assertRefused(other, Reason.NOT_AUTHORIZED);
+    // also once Nexus has been switched to that provider
+    accounts = accountsAt("https://other.example.com");
     assertRefused(other, Reason.USERNAME_COLLISION);
+    assertThat(accounts.hasAccess("jdoe")).isFalse();
   }
 
   @Test
@@ -278,6 +367,12 @@ public class OidcAccountsTest
     accounts.admit(identity("sub-1", "jdoe", "admins"));
     verify(eventManager).post(any(AuthorizationConfigurationChanged.class));
     assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).containsExactly("admins");
+  }
+
+  private OidcAccounts accountsAt(final String issuer) {
+    OidcSettings settings = TestSettings.mapping(issuer, "devs=dev;admins=nx-admin;stale=deleted-role");
+    return new OidcAccounts(store, TestSettings.roles(settings), () -> List.of(localUsers), anonymousManager,
+        eventManager, sessions);
   }
 
   private void assertRefused(final OidcIdentity identity, final Reason reason) {

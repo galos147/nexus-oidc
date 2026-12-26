@@ -12,6 +12,9 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -43,6 +46,8 @@ class OidcAccounts
 
   private final OidcIdentityStore store;
 
+  private final OidcRoles roles;
+
   // resolved on use: user managers and realms depend on each other during startup
   private final Provider<List<UserManager>> userManagers;
 
@@ -55,12 +60,14 @@ class OidcAccounts
   @Autowired
   OidcAccounts(
       final OidcIdentityStore store,
+      final OidcRoles roles,
       final Provider<List<UserManager>> userManagers,
       final AnonymousManager anonymousManager,
       final EventManager eventManager,
       final OidcSessions sessions)
   {
     this.store = requireNonNull(store);
+    this.roles = requireNonNull(roles);
     this.userManagers = requireNonNull(userManagers);
     this.anonymousManager = requireNonNull(anonymousManager);
     this.eventManager = requireNonNull(eventManager);
@@ -74,62 +81,91 @@ class OidcAccounts
    */
   String admit(final OidcIdentity identity) throws OidcLoginException {
     Optional<OidcIdentityData> existing = store.read(identity.issuer(), identity.subject());
-
-    if (identity.groups().isEmpty()) {
+    if (existing.isPresent() && !existing.get().isEnabled()) {
+      sessions.endAllOf(existing.get().getUserId(), "account is disabled");
+      throw new OidcLoginException(Reason.ACCOUNT_DISABLED,
+          "Account " + existing.get().getUserId() + " has been disabled in Nexus");
+    }
+    OidcIdentityData account = existing.orElseGet(() -> newAccount(identity));
+    Set<String> groupsBefore = Set.copyOf(account.getGroupNames());
+    copyAttributes(identity, account);
+    String userId = account.getUserId();
+    if (!roles.maySignIn(account)) {
       if (existing.isPresent()) {
         // sessions opened before the groups were withdrawn must lose their permissions too; ending them also drops
         // roles an administrator assigned to the user directly
-        save(existing.get(), identity);
-        sessions.endAllOf(existing.get().getUserId(), "no mapped group left");
+        save(account, groupsBefore);
+        sessions.endAllOf(userId, "no mapped group left");
       }
       throw new OidcLoginException(Reason.NOT_AUTHORIZED,
           "User " + identity.username() + " belongs to no group that is mapped to a Nexus role");
     }
-
-    String userId = existing.map(OidcIdentityData::getUserId).orElse(identity.username());
     if (isTakenElsewhere(userId)) {
       if (existing.isPresent()) {
         sessions.endAllOf(userId, "username now belongs to another source");
       }
       throw collision(userId, "a user of another source");
     }
-
+    account.setLastLogin(OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS));
     if (existing.isPresent()) {
-      save(existing.get(), identity);
+      save(account, groupsBefore);
     }
     else {
-      create(userId, identity);
+      account.setCreated(account.getLastLogin());
+      create(account);
     }
     return userId;
+  }
+
+  /**
+   * Allows or forbids an account to sign in. Disabling also ends its sessions.
+   *
+   * @return whether there is such an account
+   */
+  boolean setEnabled(final String userId, final boolean enabled) {
+    if (!store.setEnabled(userId, enabled)) {
+      return false;
+    }
+    if (!enabled) {
+      sessions.endAllOf(userId, "account disabled by an administrator");
+    }
+    permissionsChanged();
+    return true;
+  }
+
+  /** Whether an account by this name exists and may currently sign in. */
+  boolean hasAccess(final String userId) {
+    return store.read(userId).filter(roles::maySignIn).isPresent();
   }
 
   Optional<OidcIdentityData> find(final String userId) {
     return store.read(userId);
   }
 
-  private void create(final String userId, final OidcIdentity identity) throws OidcLoginException {
-    if (store.read(userId).isPresent()) {
-      throw collision(userId, "another OIDC user");
-    }
+  private static OidcIdentityData newAccount(final OidcIdentity identity) {
     OidcIdentityData account = new OidcIdentityData();
-    account.setUserId(userId);
+    account.setUserId(identity.username());
     account.setIssuer(identity.issuer());
     account.setSubject(identity.subject());
-    copyAttributes(identity, account);
+    return account;
+  }
+
+  private void create(final OidcIdentityData account) throws OidcLoginException {
+    if (store.read(account.getUserId()).isPresent()) {
+      throw collision(account.getUserId(), "another OIDC user");
+    }
     try {
       store.create(account);
     }
     catch (DuplicateKeyException e) { // NOSONAR lost a race, the database constraint decides
-      throw collision(userId, "another OIDC user");
+      throw collision(account.getUserId(), "another OIDC user");
     }
     permissionsChanged();
   }
 
-  private void save(final OidcIdentityData account, final OidcIdentity identity) {
-    Set<String> before = Set.copyOf(account.getGroupNames());
-    copyAttributes(identity, account);
+  private void save(final OidcIdentityData account, final Set<String> groupsBefore) {
     store.update(account);
-    if (!before.equals(identity.groups())) {
+    if (!groupsBefore.equals(account.getGroupNames())) {
       permissionsChanged();
     }
   }

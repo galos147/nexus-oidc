@@ -54,9 +54,15 @@ class OidcIdentityStore
     dao().create(identity);
   }
 
+  /** Records a login. Leaves {@code enabled} alone, which an administrator may be changing at this moment. */
   @Transactional
   boolean update(final OidcIdentityData identity) {
     return dao().update(identity);
+  }
+
+  @Transactional
+  boolean setEnabled(final String userId, final boolean enabled) {
+    return dao().setEnabled(userId, enabled);
   }
 
   @Transactional

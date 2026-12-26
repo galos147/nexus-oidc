@@ -57,6 +57,8 @@ class OidcSessionsTest
 
   private final OidcSessions sessions = new OidcSessions(sessionManager);
 
+  private final OidcAccounts accounts = mock(OidcAccounts.class);
+
   OidcSessionsTest() {
     sessionManager.setSessionDAO(new EnterpriseCacheSessionDAO());
     sessionManager.setSessionValidationSchedulerEnabled(false);
@@ -94,6 +96,29 @@ class OidcSessionsTest
   }
 
   @Test
+  void endsSessionsOfThoseWhoLostAccess() {
+    Serializable allowed = open("jdoe", OidcRealm.NAME, 0);
+    Serializable refused = open("mallory", OidcRealm.NAME, 0);
+    Serializable local = open("mallory", LOCAL, 0);
+
+    assertThat(sessions.endWithoutAccess("jdoe"::equals)).isEqualTo(1);
+
+    assertThat(isOpen(allowed)).isTrue();
+    assertThat(isOpen(refused)).isFalse();
+    assertThat(isOpen(local)).isTrue();
+  }
+
+  @Test
+  void countsSessionsPerUser() {
+    open("jdoe", OidcRealm.NAME, 0);
+    open("jdoe", OidcRealm.NAME, 0);
+    open("jdoe", LOCAL, 0);
+
+    assertThat(sessions.countOf("jdoe")).isEqualTo(2);
+    assertThat(sessions.countOf("other")).isZero();
+  }
+
+  @Test
   void aRequestInProgressCannotBringAnEndedSessionBack() {
     Serializable id = open("jdoe", OidcRealm.NAME, 0);
     // what a request that has already looked up its session holds on to
@@ -112,12 +137,14 @@ class OidcSessionsTest
     PeriodicJobService jobs = mock(PeriodicJobService.class);
     PeriodicJob job = mock(PeriodicJob.class);
     when(jobs.schedule(any(), eq(OidcSafeguards.CHECK_INTERVAL))).thenReturn(job);
-    OidcSafeguards safeguards = new OidcSafeguards(settings(), localLogin(true), failing, jobs);
+    OidcSafeguards safeguards = new OidcSafeguards(settings(), localLogin(true), failing, accounts, jobs);
 
     safeguards.start();
     ArgumentCaptor<Runnable> check = ArgumentCaptor.forClass(Runnable.class);
     verify(jobs).schedule(check.capture(), eq(OidcSafeguards.CHECK_INTERVAL));
     check.getValue().run();
+    // the failure has not kept the other check from running
+    verify(failing).endWithoutAccess(any());
     verify(failing).endOlderThan(Duration.ofMinutes(15));
 
     safeguards.stop();
@@ -128,22 +155,33 @@ class OidcSessionsTest
   @Test
   void aRestartBringsLocalLoginBack() throws Exception {
     RealmManager realmManager = localLogin(false);
-    new OidcSafeguards(settings(), realmManager, sessions, mock(PeriodicJobService.class)).start();
+    new OidcSafeguards(settings(), realmManager, sessions, accounts, mock(PeriodicJobService.class)).start();
     verify(realmManager).enableRealm(LOCAL);
 
     // and also when the OIDC settings are broken
     RealmManager another = localLogin(false);
     OidcSessions untouched = mock(OidcSessions.class);
-    new OidcSafeguards(TestSettings.of(name -> null), another, untouched, mock(PeriodicJobService.class)).start();
+    new OidcSafeguards(TestSettings.of(name -> null), another, untouched, accounts, mock(PeriodicJobService.class)).start();
     verify(another).enableRealm(LOCAL);
     verifyNoInteractions(untouched);
+  }
+
+  @Test
+  void localLoginIsNotTouchedWhileOidcIsSwitchedOff() throws Exception {
+    OidcSettings switchedOff = mock(OidcSettings.class);
+    when(switchedOff.get()).thenReturn(Optional.empty());
+    RealmManager realmManager = localLogin(false);
+
+    new OidcSafeguards(switchedOff, realmManager, sessions, accounts, mock(PeriodicJobService.class)).start();
+
+    verify(realmManager, never()).enableRealm(any());
   }
 
   @Test
   void anActiveLocalRealmIsLeftAlone() throws Exception {
     RealmManager realmManager = localLogin(true);
 
-    new OidcSafeguards(settings(), realmManager, sessions, mock(PeriodicJobService.class)).start();
+    new OidcSafeguards(settings(), realmManager, sessions, accounts, mock(PeriodicJobService.class)).start();
 
     verify(realmManager, never()).enableRealm(any());
   }

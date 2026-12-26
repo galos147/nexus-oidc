@@ -12,13 +12,17 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.crypto.secrets.SecretsService;
+import org.sonatype.nexus.security.config.CRole;
+import org.sonatype.nexus.security.config.SecurityConfigurationManager;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -38,9 +42,32 @@ class TestSettings
         mock(SecretsService.class), mock(EventManager.class));
   }
 
+  /** Every role exists, except those whose name says otherwise. */
+  static OidcRoles roles(final OidcSettings settings) {
+    SecurityConfigurationManager configuration = mock(SecurityConfigurationManager.class);
+    when(configuration.readRoles(any())).thenAnswer(call -> call.<Collection<String>>getArgument(0)
+        .stream()
+        .filter(id -> !id.startsWith("deleted"))
+        .map(id -> {
+          CRole role = mock(CRole.class);
+          when(role.getId()).thenReturn(id);
+          return role;
+        })
+        .toList());
+    return new OidcRoles(settings, configuration);
+  }
+
+  static OidcRoles roles(final String groupRoleMapping) {
+    return roles(mapping(groupRoleMapping));
+  }
+
   static OidcSettings mapping(final String groupRoleMapping) {
+    return mapping("https://idp.example.com", groupRoleMapping);
+  }
+
+  static OidcSettings mapping(final String issuer, final String groupRoleMapping) {
     return of(Map.of(
-        "nexus.oidc.issuer", "https://idp.example.com",
+        "nexus.oidc.issuer", issuer,
         "nexus.oidc.client-id", "nexus",
         "NEXUS_OIDC_CLIENT_SECRET", "secret",
         "nexus.oidc.redirect-uri", "https://nexus.example.com/oidc/callback",

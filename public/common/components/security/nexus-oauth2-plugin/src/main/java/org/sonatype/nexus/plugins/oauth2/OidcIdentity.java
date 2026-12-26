@@ -20,7 +20,7 @@ import javax.annotation.Nullable;
  * A user as asserted by a fully validated ID token. {@code issuer} and {@code subject} identify the person; everything
  * else is descriptive.
  *
- * @param groups only those provider groups the administrator has mapped to Nexus roles
+ * @param groups every group the provider names; they mean nothing until {@link OidcRoles} finds a mapping
  */
 record OidcIdentity(
     String issuer,

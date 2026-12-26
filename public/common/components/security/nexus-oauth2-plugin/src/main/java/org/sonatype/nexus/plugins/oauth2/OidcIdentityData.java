@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import java.time.OffsetDateTime;
 import java.util.Set;
 
 /**
@@ -31,7 +32,14 @@ public class OidcIdentityData
 
   private String email;
 
+  /** Groups at the latest login, whether mapped or not. */
   private Set<String> groupNames = Set.of();
+
+  private boolean enabled = true;
+
+  private OffsetDateTime created;
+
+  private OffsetDateTime lastLogin;
 
   public String getUserId() {
     return userId;
@@ -87,5 +95,29 @@ public class OidcIdentityData
 
   public void setGroupNames(final Set<String> groupNames) {
     this.groupNames = groupNames == null ? Set.of() : groupNames;
+  }
+
+  public boolean isEnabled() {
+    return enabled;
+  }
+
+  public void setEnabled(final boolean enabled) {
+    this.enabled = enabled;
+  }
+
+  public OffsetDateTime getCreated() {
+    return created;
+  }
+
+  public void setCreated(final OffsetDateTime created) {
+    this.created = created;
+  }
+
+  public OffsetDateTime getLastLogin() {
+    return lastLogin;
+  }
+
+  public void setLastLogin(final OffsetDateTime lastLogin) {
+    this.lastLogin = lastLogin;
   }
 }

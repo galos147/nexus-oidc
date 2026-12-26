@@ -79,6 +79,10 @@ class OidcClient
 
   private static final int MAXIMUM_SUBJECT_LENGTH = 255;
 
+  private static final int MAXIMUM_GROUPS = 500;
+
+  private static final int MAXIMUM_GROUP_LENGTH = 255;
+
   /** Error codes defined by the specifications; anything else a browser sends us is not worth logging. */
   private static final Pattern ERROR_CODE = Pattern.compile("[a-z_]{1,64}");
 
@@ -217,15 +221,17 @@ class OidcClient
           "Claim " + config.usernameClaim() + " is missing or is not an acceptable username");
     }
     return new OidcIdentity(config.issuer(), subject, username.toLowerCase(Locale.ROOT),
-        attribute(claims, "given_name"), attribute(claims, "family_name"), attribute(claims, "email"),
-        mappedGroups(claims));
+        attribute(claims, "given_name"), attribute(claims, "family_name"), attribute(claims, config.emailClaim()),
+        groups(claims));
   }
 
-  private Set<String> mappedGroups(final IDTokenClaimsSet claims) {
+  private Set<String> groups(final IDTokenClaimsSet claims) {
     Set<String> result = new LinkedHashSet<>();
     if (claims.getClaim(config.groupsClaim()) instanceof Collection<?> groups) {
       for (Object group : groups) {
-        if (group instanceof String name && config.groupRoles().containsKey(name)) {
+        // mapped groups always count, so that a very long list cannot push them out
+        if (group instanceof String name && (config.groupRoles().containsKey(name)
+            || (result.size() < MAXIMUM_GROUPS && !name.isBlank() && name.length() <= MAXIMUM_GROUP_LENGTH))) {
           result.add(name);
         }
       }

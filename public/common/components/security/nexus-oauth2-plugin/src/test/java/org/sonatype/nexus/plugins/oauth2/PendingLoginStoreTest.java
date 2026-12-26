@@ -27,7 +27,7 @@ class PendingLoginStoreTest
 
   @Test
   void returnsAPendingLoginExactlyOnce() {
-    PendingLogin login = PendingLogin.create("#browse");
+    PendingLogin login = PendingLogin.create(null, "#browse");
     String handle = store.add(login);
 
     assertThat(store.consume(handle)).contains(login);
@@ -36,7 +36,7 @@ class PendingLoginStoreTest
 
   @Test
   void forgetsAPendingLoginAfterItsLifetime() {
-    String handle = store.add(PendingLogin.create(""));
+    String handle = store.add(PendingLogin.create(null, ""));
 
     nanos.addAndGet(PendingLoginStore.LIFETIME.plus(Duration.ofSeconds(1)).toNanos());
 
@@ -51,8 +51,8 @@ class PendingLoginStoreTest
 
   @Test
   void usesFreshUnpredictableValuesForEveryLogin() {
-    PendingLogin a = PendingLogin.create("");
-    PendingLogin b = PendingLogin.create("");
+    PendingLogin a = PendingLogin.create(null, "");
+    PendingLogin b = PendingLogin.create(null, "");
 
     assertThat(a.state()).isNotEqualTo(b.state());
     assertThat(a.nonce()).isNotEqualTo(b.nonce());
@@ -62,7 +62,7 @@ class PendingLoginStoreTest
 
   @Test
   void neverPrintsItsSecrets() {
-    PendingLogin login = PendingLogin.create("");
+    PendingLogin login = PendingLogin.create(null, "");
 
     assertThat(login.toString())
         .doesNotContain(login.state().getValue(), login.nonce().getValue(), login.verifier().getValue());
