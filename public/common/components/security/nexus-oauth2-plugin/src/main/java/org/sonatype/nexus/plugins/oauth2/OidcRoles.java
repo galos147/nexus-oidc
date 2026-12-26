@@ -121,7 +121,7 @@ class OidcRoles
   boolean hasLocalAdministrator() {
     Set<String> active = securityConfiguration.listUsers()
         .stream()
-        .filter(user -> CUser.STATUS_ACTIVE.equals(user.getStatus()))
+        .filter(CUser::isActive)
         .map(CUser::getId)
         .collect(Collectors.toSet());
     return securityConfiguration.listUserRoleMappings()

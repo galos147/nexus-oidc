@@ -113,7 +113,7 @@ public class OidcAdministrationTest
         })
         .toList());
     when(localAdmin.getId()).thenReturn("admin");
-    when(localAdmin.getStatus()).thenReturn(CUser.STATUS_ACTIVE);
+    status(CUser.STATUS_ACTIVE);
     when(security.listUsers()).thenReturn(List.of(localAdmin));
     CUserRoleMapping adminMapping = roleMapping("admin", "default", "nx-admin");
     CUserRoleMapping direct = roleMapping("alice", "OAuth2", "reader");
@@ -160,7 +160,7 @@ public class OidcAdministrationTest
 
   @Test
   public void cannotBeEnabledWithoutALocalAdministratorAsAWayBackIn() {
-    when(localAdmin.getStatus()).thenReturn(CUser.STATUS_DISABLED);
+    status(CUser.STATUS_DISABLED);
 
     assertRefused("enabled", () -> administration.saveSettings(valid(), null));
 
@@ -169,6 +169,20 @@ public class OidcAdministrationTest
     off.setEnabled(false);
     administration.saveSettings(off, null);
     assertThat(settings.isEnabled()).isFalse();
+  }
+
+  @Test
+  public void anAdministratorYetToChooseAPasswordIsAWayBackInToo() {
+    status(CUser.STATUS_CHANGE_PASSWORD);
+
+    administration.saveSettings(valid(), null);
+
+    assertThat(settings.isEnabled()).isTrue();
+  }
+
+  private void status(final String status) {
+    when(localAdmin.getStatus()).thenReturn(status);
+    when(localAdmin.isActive()).thenReturn(!CUser.STATUS_DISABLED.equals(status));
   }
 
   @Test
