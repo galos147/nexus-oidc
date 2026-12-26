@@ -42,9 +42,6 @@ class SsoAdministrationIT
 
   private static final String FILE = "/repository/files/dir/hello.txt";
 
-  /** Unauthorized, or blocked for a while by Nexus after several wrong passwords in a row. */
-  private static final Object[] REFUSED = {401, 429};
-
   private static final ObjectMapper JSON = new ObjectMapper();
 
   @BeforeAll
@@ -99,7 +96,7 @@ class SsoAdministrationIT
     HttpResponse<String> saved = save(settings.put("providerName", "Example ID"));
 
     assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
-    assertThat(saved.body()).contains("Example ID", "\"stored\":true").doesNotContain(CLIENT_SECRET);
+    assertThat(saved.body()).contains("Example ID", "\"stored\" : true").doesNotContain(CLIENT_SECRET);
     assertThat(asAdmin("GET", SSO + "/settings", "").body()).doesNotContain(CLIENT_SECRET);
     // the secret has moved from the file to the database and still works
     assertThat(signIn(newBrowser(), "bob", "/oidc/login").statusCode()).isEqualTo(302);
@@ -177,7 +174,8 @@ class SsoAdministrationIT
       // on top of the one from the group, and kept at the next login
       assertThat(browse(bob, NEXUS + BLOB_STORES).statusCode()).isEqualTo(200);
       HttpClient again = newBrowser();
-      signIn(again, "bob", "/oidc/login");
+      HttpResponse<String> callback = signIn(again, "bob", "/oidc/login");
+      assertThat(callback.statusCode()).as(callback.body()).isEqualTo(302);
       assertThat(browse(again, NEXUS + USERS).statusCode()).isEqualTo(200);
 
       HttpResponse<String> unconfirmed = asAdmin("PUT", SSO + "/users/bob/roles", "{\"roles\":[\"nx-admin\"]}");
@@ -264,13 +262,29 @@ class SsoAdministrationIT
         .isNotEqualTo(200);
     assertThat(localLogin(newBrowser(), "bob", token)).isEqualTo(403);
 
-    String second = createToken(bob);
-    assertThat(download("bob", token)).as("replaced").isIn(REFUSED);
-    assertThat(download("bob", second)).isEqualTo(200);
-    assertThat(asAdmin("GET", SSO + "/users/bob", "").body()).contains("tokenExpires").doesNotContain(second);
-    assertThat(asAdmin("DELETE", SSO + "/users/bob/token", "").statusCode()).isEqualTo(200);
-    assertThat(download("bob", second)).as("revoked").isIn(REFUSED);
-    assertLogsLack(token, second);
+    assertLogsLack(token);
+  }
+
+  @Test
+  void aReplacedOrRevokedTokenStopsWorking() throws Exception {
+    KeycloakUser kate = new KeycloakUser("kate", "nexus-developers");
+    try {
+      HttpClient browser = newBrowser();
+      signIn(browser, "kate", "/oidc/login");
+      String first = createToken(browser);
+
+      String second = createToken(browser);
+      assertThat(download("kate", first)).as("replaced").isEqualTo(401);
+      assertThat(download("kate", second)).isEqualTo(200);
+
+      assertThat(asAdmin("GET", SSO + "/users/kate", "").body()).contains("tokenExpires").doesNotContain(second);
+      assertThat(asAdmin("DELETE", SSO + "/users/kate/token", "").statusCode()).isEqualTo(200);
+      assertThat(download("kate", second)).as("revoked").isEqualTo(401);
+      assertLogsLack(first, second);
+    }
+    finally {
+      kate.delete();
+    }
   }
 
   @Test

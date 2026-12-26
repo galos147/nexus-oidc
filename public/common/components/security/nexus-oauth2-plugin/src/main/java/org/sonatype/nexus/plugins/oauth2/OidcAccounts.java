@@ -200,6 +200,8 @@ class OidcAccounts
         .filter(manager -> !OidcUserManager.SOURCE.equals(manager.getSource()))
         // the search ignores case but also matches longer names
         .flatMap(manager -> manager.searchUsers(new UserSearchCriteria(userId, Set.of(), manager.getSource())).stream())
+        // once assigned a role, accounts of this module are found through others too; issuer and subject keep them apart
+        .filter(user -> !OidcUserManager.SOURCE.equals(user.getSource()))
         .anyMatch(user -> userId.equals(user.getUserId().toLowerCase(Locale.ROOT)));
   }
 

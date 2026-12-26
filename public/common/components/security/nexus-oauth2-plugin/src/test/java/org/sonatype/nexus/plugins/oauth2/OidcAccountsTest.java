@@ -219,6 +219,20 @@ public class OidcAccountsTest
     assertThat(accounts.admit(identity("sub-1", "jdoe", "devs"))).isEqualTo("jdoe");
   }
 
+  /** Nexus' lookup of "all configured users" returns SSO users as soon as they are assigned a role. */
+  @Test
+  public void anAccountDoesNotCollideWithItselfOnceItHasAnAssignedRole() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    User self = new User();
+    self.setUserId("jdoe");
+    self.setSource(OidcUserManager.SOURCE);
+    when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenReturn(Set.of(self));
+
+    assertThat(accounts.admit(identity("sub-1", "jdoe", "devs"))).isEqualTo("jdoe");
+    // it still belongs to one person only
+    assertRefused(identity("sub-2", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+  }
+
   @Test
   public void refusesAnExistingAccountOnceALocalUserTakesItsName() throws Exception {
     accounts.admit(identity("sub-1", "jdoe", "devs"));
