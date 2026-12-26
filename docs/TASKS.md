@@ -5,12 +5,12 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 
 | ID | Task | Status | Evidence or next step |
 |---|---|---|---|
-| SEC-001 | Keep credentials out of logs | In Progress | Committed, unit tests pass; end-to-end run on the clean build open |
-| SEC-002 | Exempt SSO users from `DefaultRole` | In Progress | as above |
-| SEC-003 | Identity rules | In Progress | as above |
-| SEC-004 | Session limit and revocation | In Progress | as above; local disabling follows in USER-001 |
-| SEC-005 | Protocol review | Pending | |
-| CONF-001 | Stored settings, changed at runtime | Pending | |
+| SEC-001 | Keep credentials out of logs | Completed | `noLogReveals*` end to end at default and TRACE level; `OidcServletTest`, request log tests |
+| SEC-002 | Exempt SSO users from `DefaultRole` | Completed | `OidcEffectivePermissionsTest`, `theDefaultRoleReachesLocalUsersOnly` end to end |
+| SEC-003 | Identity rules | Completed | `OidcAccountsTest`, `changedNameAndEmailNeverReachAnotherAccount` end to end |
+| SEC-004 | Session limit and revocation | Completed | `OidcSessionsTest`, three end-to-end cases; restart recovery checked by hand. Local disabling follows in USER-001 |
+| SEC-005 | Protocol review | Completed | `OidcClientTest` (44), `OidcServletTest`, `PendingLoginStoreTest`; table in SECURITY.md |
+| CONF-001 | Stored settings, changed at runtime | In Progress | |
 | CONF-002 | Refuse unsupported deployment modes | Pending | |
 | USER-001 | Account lifecycle | Pending | |
 | ROLE-001 | Group mappings and direct roles | Pending | |
@@ -30,8 +30,8 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | TEST-001 | Unit tests | In Progress | 147 in the OIDC module |
 | TEST-002 | Security tests | In Progress | |
 | TEST-003 | UI tests | Pending | |
-| TEST-004 | End to end with Keycloak | In Progress | 17 cases written |
-| TEST-005 | Regression | In Progress | Clean build running |
+| TEST-004 | End to end with Keycloak | In Progress | 17 of 17 pass on the clean build |
+| TEST-005 | Regression | In Progress | 2026-12-26, after phase 1: clean build passes; 862 security, 81 UI shell, 147 OIDC, 17 end to end, 0 failures |
 | DOC-001 | User and administrator guide | Pending | |
 | DOC-002 | Architecture documentation | In Progress | |
 | REL-001 | Repository check | Pending | |

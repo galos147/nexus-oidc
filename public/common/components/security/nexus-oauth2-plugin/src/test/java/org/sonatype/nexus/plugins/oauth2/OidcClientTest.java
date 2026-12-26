@@ -222,6 +222,26 @@ class OidcClientTest
   }
 
   @Test
+  void toleratesAMinuteOfClockDifferenceAndNoMore() throws Exception {
+    provider.claims = claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(30)));
+    assertThat(login().subject()).isEqualTo("subject-1");
+
+    assertTokenRejected(claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(90))), "expired");
+  }
+
+  @Test
+  void rejectsATokenFromTheFuture() {
+    assertTokenRejected(claims -> claims.issueTime(Date.from(Instant.now().plusSeconds(600)))
+        .expirationTime(Date.from(Instant.now().plusSeconds(900))), "ahead");
+  }
+
+  @Test
+  void rejectsATokenWithoutExpiryOrIssueTime() {
+    assertTokenRejected(claims -> claims.expirationTime(null), "exp");
+    assertTokenRejected(claims -> claims.issueTime(null), "iat");
+  }
+
+  @Test
   void rejectsMissingSubject() {
     assertTokenRejected(claims -> claims.subject(null), "sub");
   }
