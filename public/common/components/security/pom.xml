@@ -29,6 +29,7 @@
 
   <modules>
     <module>nexus-default-role-plugin</module>
+    <module>nexus-oauth2-plugin</module>
     <module>nexus-security</module>
   </modules>
 
