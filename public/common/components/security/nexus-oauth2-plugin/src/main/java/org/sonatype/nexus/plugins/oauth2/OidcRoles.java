@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -45,12 +46,20 @@ class OidcRoles
 {
   private static final Permission EVERYTHING = new WildcardPermission("nexus:*");
 
-  /** Whoever holds one of these can obtain any other permission. */
-  private static final List<Permission> PRIVILEGED = Stream.of("nexus:users:update", "nexus:users:create",
-      "nexus:roles:update", "nexus:roles:create", "nexus:privileges:update", "nexus:settings:update",
-      "nexus:ldap:update", "nexus:script:add")
+  /**
+   * Whoever holds one of these can obtain any other permission, spelled as the endpoints of Nexus ask for them: by
+   * changing users, roles, passwords or where they come from, or by having Nexus run code or trust a request header.
+   */
+  private static final List<Permission> PRIVILEGED = Stream.of("nexus:users:create", "nexus:users:update",
+      "nexus:userschangepw:create", "nexus:roles:create", "nexus:roles:update", "nexus:privileges:create",
+      "nexus:privileges:update", "nexus:settings:update", "nexus:ldap:create", "nexus:ldap:update",
+      "nexus:capabilities:create", "nexus:capabilities:update", "nexus:tasks:create", "nexus:tasks:update",
+      "nexus:script:*:add", "nexus:script:*:edit", "nexus:script:*:run")
       .<Permission>map(WildcardPermission::new)
       .toList();
+
+  /** The same for a single script, whose name is part of the permission. */
+  private static final Pattern ONE_SCRIPT = Pattern.compile("nexus:script:.+:(.+,)?(add|edit|run|\\*)(,.+)?");
 
   private final OidcSettings settings;
 
@@ -102,7 +111,11 @@ class OidcRoles
 
   /** Whether the role makes its holder an administrator, or lets them become one. */
   boolean isPrivileged(final String roleId) {
-    return isAdministrator(roleId) || PRIVILEGED.stream().anyMatch(permission -> grants(roleId, permission));
+    return isAdministrator(roleId)
+        || PRIVILEGED.stream().anyMatch(permission -> grants(roleId, permission))
+        || permissionResolver.resolvePermissionsInRole(roleId)
+            .stream()
+            .anyMatch(held -> ONE_SCRIPT.matcher(held.toString()).matches());
   }
 
   boolean hasLocalAdministrator() {
