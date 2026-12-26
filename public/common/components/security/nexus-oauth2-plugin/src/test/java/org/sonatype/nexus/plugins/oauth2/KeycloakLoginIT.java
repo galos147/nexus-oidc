@@ -59,6 +59,8 @@ class KeycloakLoginIT
 
   private static final String CLIENT_SECRET = "nexus-development-secret";
 
+  private static final String KEYCLOAK_ADMIN = "http://localhost:8180/admin/realms/nexus";
+
   private static final String USERS = "/service/rest/v1/security/users";
 
   private static final String BLOB_STORES = "/service/rest/v1/blobstores";
@@ -90,11 +92,14 @@ class KeycloakLoginIT
         nexus.oidc.client-secret-file=%s
         nexus.oidc.redirect-uri=%s/oidc/callback
         nexus.oidc.group-role-mapping=nexus-admins=nx-admin;nexus-developers=oidc-developer
+        nexus.oidc.session-lifetime-minutes=1
         """.formatted(ISSUER, secret.toString().replace('\\', '/'), NEXUS));
 
     Path jar = Path.of(System.getProperty("nexus.oidc.it.jar")).toAbsolutePath();
     nexus = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-        "-Xmx1500m", "-Dkaraf.data=" + data, "-jar", jar.toString())
+        "-Xmx1500m", "-Dkaraf.data=" + data,
+        // Nexus locks a cache directory in there, which another local instance may hold
+        "-Djava.io.tmpdir=" + Files.createDirectories(directory.resolve("tmp")), "-jar", jar.toString())
             .directory(jar.getParent().getParent().toFile())
             .redirectErrorStream(true)
             .redirectOutput(directory.resolve("console.log").toFile())
@@ -225,14 +230,261 @@ class KeycloakLoginIT
   }
 
   @Test
-  void theClientSecretAppearsInNoLog() throws Exception {
-    signIn(newBrowser(), "bob", "/oidc/login");
+  void noLogRevealsLoginSecretsAtDefaultLevels() throws Exception {
+    assertLogsRevealNothing();
+  }
 
-    try (var files = Files.walk(data.resolve("log"))) {
-      for (Path log : files.filter(Files::isRegularFile).toList()) {
-        assertThat(new String(Files.readAllBytes(log), StandardCharsets.ISO_8859_1)).as(log.toString())
-            .doesNotContain(CLIENT_SECRET);
+  @Test
+  void noLogRevealsLoginSecretsEvenWhileDebugging() throws Exception {
+    List<String> loggers = List.of("org.apache.http", "org.apache.http.wire", "org.apache.http.headers",
+        "org.eclipse.jetty", "org.apache.shiro", "com.nimbusds", "org.sonatype.nexus.plugins.oauth2",
+        "org.sonatype.nexus.httpclient", "org.sonatype.nexus.internal.httpclient");
+    try {
+      for (String logger : loggers) {
+        setLogLevel(logger, "TRACE");
       }
+      assertLogsRevealNothing();
+    }
+    finally {
+      for (String logger : loggers) {
+        setLogLevel(logger, "INFO");
+      }
+    }
+  }
+
+  @Test
+  void theDefaultRoleReachesLocalUsersOnly() throws Exception {
+    createRole("everyone", "nx-users-read");
+    createLocalUser("lou", "oidc-developer");
+    String capability = createDefaultRoleCapability("everyone");
+    try {
+      HttpClient local = newBrowser();
+      assertThat(localLogin(local, "lou", "lou-password")).isEqualTo(204);
+      assertThat(browse(local, NEXUS + USERS).statusCode()).as("local user has the default role").isEqualTo(200);
+
+      HttpClient limited = newBrowser();
+      signIn(limited, "bob", "/oidc/login");
+      assertThat(browse(limited, NEXUS + BLOB_STORES).statusCode()).as("mapped role").isEqualTo(200);
+      assertThat(browse(limited, NEXUS + USERS).statusCode()).as("no default role").isEqualTo(403);
+
+      HttpClient administrator = newBrowser();
+      signIn(administrator, "alice", "/oidc/login");
+      assertThat(browse(administrator, NEXUS + USERS).statusCode()).as("mapped administrator").isEqualTo(200);
+
+      assertThat(signIn(newBrowser(), "carol", "/oidc/login").statusCode()).as("no mapped group").isEqualTo(403);
+    }
+    finally {
+      extDirect("capability_Capability", "remove", "\"" + capability + "\"");
+    }
+  }
+
+  @Test
+  void nexusRolesNamedLikeProviderGroupsGrantNothing() throws Exception {
+    createRole("unrelated", "nx-all");
+    createRole("nexus-developers", "nx-all");
+
+    assertThat(signIn(newBrowser(), "carol", "/oidc/login").statusCode()).isEqualTo(403);
+    HttpClient browser = newBrowser();
+    signIn(browser, "bob", "/oidc/login");
+    assertThat(browse(browser, NEXUS + USERS).statusCode()).isEqualTo(403);
+  }
+
+  @Test
+  void aRefusedReturnEndsTheSessionsOfAUserWhoLostTheirGroups() throws Exception {
+    KeycloakUser dave = new KeycloakUser("dave", "nexus-developers");
+    try {
+      HttpClient browser = newBrowser();
+      assertThat(signIn(browser, "dave", "/oidc/login").statusCode()).isEqualTo(302);
+      dave.leave("nexus-developers");
+      // Keycloak does not tell Nexus: nothing changes until the user signs in again or the session reaches its limit
+      assertThat(browse(browser, NEXUS + BLOB_STORES).statusCode()).isEqualTo(200);
+
+      assertThat(signIn(newBrowser(), "dave", "/oidc/login").statusCode()).isEqualTo(403);
+
+      assertThat(browse(browser, NEXUS + BLOB_STORES).statusCode()).isEqualTo(401);
+    }
+    finally {
+      dave.delete();
+    }
+  }
+
+  @Test
+  void aSessionInConstantUseStillEndsAtItsLimitAfterTheUserIsDisabled() throws Exception {
+    KeycloakUser erin = new KeycloakUser("erin", "nexus-developers");
+    try {
+      HttpClient browser = newBrowser();
+      assertThat(signIn(browser, "erin", "/oidc/login").statusCode()).isEqualTo(302);
+      long start = System.nanoTime();
+      erin.disable();
+
+      int status;
+      do {
+        Thread.sleep(2000);
+        status = browse(browser, NEXUS + BLOB_STORES).statusCode();
+      }
+      while (status == 200 && System.nanoTime() - start < Duration.ofSeconds(110).toNanos());
+
+      assertThat(status).isEqualTo(401);
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofSeconds(55));
+    }
+    finally {
+      erin.delete();
+    }
+  }
+
+  @Test
+  void deletingTheNexusUserEndsTheirSessionsAtOnce() throws Exception {
+    KeycloakUser frank = new KeycloakUser("frank", "nexus-developers");
+    try {
+      HttpClient browser = newBrowser();
+      signIn(browser, "frank", "/oidc/login");
+      frank.disable();
+
+      assertThat(asAdmin("DELETE", USERS + "/frank?realm=OAuth2Realm", "").statusCode()).isEqualTo(204);
+
+      assertThat(browse(browser, NEXUS + BLOB_STORES).statusCode()).isEqualTo(401);
+    }
+    finally {
+      frank.delete();
+    }
+  }
+
+  @Test
+  void changedNameAndEmailNeverReachAnotherAccount() throws Exception {
+    KeycloakUser grace = new KeycloakUser("grace", "nexus-developers");
+    try {
+      assertThat(signIn(newBrowser(), "grace", "/oidc/login").statusCode()).isEqualTo(302);
+      // the address of the local administrator
+      grace.update("{\"email\":\"admin@example.org\"}");
+
+      HttpClient browser = newBrowser();
+      assertThat(signIn(browser, "grace", "/oidc/login").statusCode()).isEqualTo(302);
+
+      assertThat(browse(browser, NEXUS + USERS).statusCode()).isEqualTo(403);
+      assertThat(asAdmin("GET", USERS + "?userId=admin&source=default", "").body()).contains("nx-admin")
+          .doesNotContain("grace");
+    }
+    finally {
+      grace.delete();
+    }
+  }
+
+  /** Signs in, then searches every log for anything that would let a reader take part in that login. */
+  private static void assertLogsRevealNothing() throws Exception {
+    HttpClient browser = newBrowser();
+    String callback = authenticate(browser, "bob", "/oidc/login");
+    String code = parameter(callback, "code");
+    String state = parameter(callback, "state");
+    assertThat(browse(browser, callback).statusCode()).isEqualTo(302);
+    // never reaches a pending login: the log line must be clean without any help from a successful one
+    assertThat(browse(newBrowser(), callback).statusCode()).isEqualTo(400);
+    // the same line for a request that is turned away before it reaches the servlet
+    send(newBrowser(), HttpRequest.newBuilder(URI.create(callback)).header("Sec-Fetch-Site", "cross-site")
+        .POST(BodyPublishers.noBody()));
+    Thread.sleep(1000);
+
+    String basic = base64("nexus:" + CLIENT_SECRET);
+    try (var files = Files.walk(directory)) {
+      for (Path log : files.filter(file -> file.toString().endsWith(".log")).toList()) {
+        String text = new String(Files.readAllBytes(log), StandardCharsets.ISO_8859_1);
+        // not assertThat(text).doesNotContain(...): a failure would print the whole log
+        assertThat(text.contains(code)).as("authorization code in " + log).isFalse();
+        assertThat(text.contains(state)).as("state in " + log).isFalse();
+        assertThat(text.contains(CLIENT_SECRET) || text.contains(basic)).as("client secret in " + log).isFalse();
+        assertThat(text.contains("eyJ")).as("token in " + log).isFalse();
+        assertThat(text.contains("code_verifier=")).as("PKCE verifier in " + log).isFalse();
+      }
+    }
+    assertThat(Files.readString(data.resolve("log/request.log"))).as("the request itself is still logged")
+        .contains("GET /oidc/callback");
+  }
+
+  private static String parameter(final String uri, final String name) {
+    Matcher value = Pattern.compile("[?&]" + name + "=([^&]+)").matcher(uri);
+    assertThat(value.find()).isTrue();
+    return value.group(1);
+  }
+
+  private static void setLogLevel(final String logger, final String level) throws Exception {
+    assertThat(asAdmin("PUT", "/service/rest/internal/ui/loggingConfiguration/" + logger,
+        "{\"level\":\"" + level + "\"}").statusCode()).isEqualTo(204);
+  }
+
+  private static void createRole(final String id, final String privilege) throws Exception {
+    assertThat(asAdmin("POST", "/service/rest/v1/security/roles", """
+        {"id":"%s","name":"%s","description":"","privileges":["%s"],"roles":[]}""".formatted(id, id, privilege))
+            .statusCode()).isEqualTo(200);
+  }
+
+  private static void createLocalUser(final String id, final String role) throws Exception {
+    assertThat(asAdmin("POST", USERS, """
+        {"userId":"%1$s","firstName":"L","lastName":"L","emailAddress":"%1$s@example.org","password":"%1$s-password",
+        "status":"active","roles":["%2$s"]}""".formatted(id, role)).statusCode()).isEqualTo(200);
+  }
+
+  private static String createDefaultRoleCapability(final String role) throws Exception {
+    String answer = extDirect("capability_Capability", "create", """
+        {"typeId":"defaultrole","enabled":true,"notes":"","properties":{"role":"%s"}}""".formatted(role));
+    Matcher id = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(answer);
+    assertThat(id.find()).as(answer).isTrue();
+    return id.group(1);
+  }
+
+  private static String extDirect(final String action, final String method, final String argument) throws Exception {
+    HttpResponse<String> response = asAdmin("POST", "/service/extdirect", """
+        {"action":"%s","method":"%s","data":[%s],"type":"rpc","tid":1}""".formatted(action, method, argument));
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.body()).containsPattern("\"success\"\\s*:\\s*true");
+    return response.body();
+  }
+
+  /** A throwaway user of the local development Keycloak. */
+  private static class KeycloakUser
+  {
+    private final String uri;
+
+    KeycloakUser(final String name, final String group) throws Exception {
+      HttpResponse<String> created = asKeycloakAdmin("POST", KEYCLOAK_ADMIN + "/users", """
+          {"username":"%1$s","enabled":true,"email":"%1$s@example.com","emailVerified":true,"firstName":"T",
+          "lastName":"T","groups":["/%2$s"],
+          "credentials":[{"type":"password","value":"%1$s-password","temporary":false}]}""".formatted(name, group));
+      assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+      uri = created.headers().firstValue("Location").orElseThrow();
+    }
+
+    void leave(final String group) throws Exception {
+      Matcher id = Pattern.compile("\"id\":\"([^\"]+)\",\"name\":\"" + group + "\"")
+          .matcher(asKeycloakAdmin("GET", uri + "/groups", "").body());
+      assertThat(id.find()).isTrue();
+      assertThat(asKeycloakAdmin("DELETE", uri + "/groups/" + id.group(1), "").statusCode()).isEqualTo(204);
+    }
+
+    void disable() throws Exception {
+      update("{\"enabled\":false}");
+    }
+
+    void update(final String json) throws Exception {
+      assertThat(asKeycloakAdmin("PUT", uri, json).statusCode()).isEqualTo(204);
+    }
+
+    void delete() throws Exception {
+      assertThat(asKeycloakAdmin("DELETE", uri, "").statusCode()).isEqualTo(204);
+    }
+
+    private static HttpResponse<String> asKeycloakAdmin(final String method, final String uri, final String json)
+        throws Exception
+    {
+      String answer = send(HttpClient.newHttpClient(),
+          HttpRequest.newBuilder(URI.create("http://localhost:8180/realms/master/protocol/openid-connect/token"))
+              .header("Content-Type", "application/x-www-form-urlencoded")
+              .POST(BodyPublishers.ofString("grant_type=password&client_id=admin-cli&username=admin&password=admin")))
+                  .body();
+      Matcher token = Pattern.compile("\"access_token\":\"([^\"]+)\"").matcher(answer);
+      assertThat(token.find()).as("Keycloak administrator login").isTrue();
+      return send(HttpClient.newHttpClient(), HttpRequest.newBuilder(URI.create(uri))
+          .header("Authorization", "Bearer " + token.group(1))
+          .header("Content-Type", "application/json")
+          .method(method, BodyPublishers.ofString(json)));
     }
   }
 
