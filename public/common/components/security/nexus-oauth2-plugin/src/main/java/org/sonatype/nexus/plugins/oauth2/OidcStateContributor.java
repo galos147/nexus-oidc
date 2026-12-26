@@ -13,10 +13,13 @@
 package org.sonatype.nexus.plugins.oauth2;
 
 import java.util.Map;
+import java.util.Optional;
 
 import org.sonatype.nexus.rapture.StateContributor;
 import org.sonatype.nexus.security.realm.RealmManager;
 
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.subject.PrincipalCollection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +45,18 @@ class OidcStateContributor
 
   @Override
   public Map<String, Object> getState() {
-    return Map.of("oauth2Enabled", settings.get().isPresent() && realmManager.isRealmEnabled(OidcRealm.NAME));
+    Optional<OidcConfiguration> usable = settings.get().filter(any -> realmManager.isRealmEnabled(OidcRealm.NAME));
+    return Map.of(
+        "ssoAdministration", true,
+        "oauth2Enabled", usable.isPresent(),
+        "ssoProviderName", usable.map(OidcConfiguration::providerName).orElse(""),
+        "ssoProviderLogout", usable.filter(OidcConfiguration::providerLogout).isPresent(),
+        "ssoDownloadToken", isSsoUser()
+            && usable.filter(configuration -> configuration.tokenLifetime().isPositive()).isPresent());
+  }
+
+  private static boolean isSsoUser() {
+    PrincipalCollection principals = SecurityUtils.getSubject().getPrincipals();
+    return principals != null && principals.getRealmNames().contains(OidcRealm.NAME);
   }
 }

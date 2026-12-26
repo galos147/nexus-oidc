@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -61,6 +62,7 @@ import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.oauth2.sdk.id.Issuer;
 import com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod;
 import com.nimbusds.openid.connect.sdk.AuthenticationRequest;
+import com.nimbusds.openid.connect.sdk.LogoutRequest;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
 import com.nimbusds.openid.connect.sdk.claims.IDTokenClaimsSet;
@@ -127,6 +129,22 @@ class OidcClient
   }
 
   /**
+   * Where the user ends their session at the provider; empty if it offers no safe way to. Does without the ID token as
+   * a hint, which Nexus would have to keep for this alone; the provider asks the user to confirm instead.
+   */
+  Optional<URI> logoutUri() throws OidcLoginException {
+    URI endpoint = provider().metadata().getEndSessionEndpointURI();
+    try {
+      requireSecure("end_session_endpoint", endpoint);
+    }
+    catch (IllegalArgumentException e) { // NOSONAR optional for providers
+      return Optional.empty();
+    }
+    return Optional.of(new LogoutRequest(endpoint, null, null, new ClientID(config.clientId()),
+        URI.create(config.uiBaseUrl()), null, null).toURI());
+  }
+
+  /**
    * Completes a login. Nothing from the callback is trusted until the state has been matched, and nothing about the
    * user is trusted until the ID token has been validated.
    */
@@ -137,7 +155,7 @@ class OidcClient
     if (code == null) {
       String error = single(callback, "error");
       boolean known = error != null && ERROR_CODE.matcher(error).matches();
-      throw new OidcLoginException(Reason.PROVIDER_ERROR,
+      throw new OidcLoginException("access_denied".equals(error) ? Reason.CANCELLED : Reason.PROVIDER_ERROR,
           "No usable authorization code in callback" + (known ? "; provider reported " + error : ""));
     }
 

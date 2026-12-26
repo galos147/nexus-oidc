@@ -13,6 +13,7 @@
 package org.sonatype.nexus.plugins.oauth2;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
@@ -46,7 +47,7 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * Browser endpoints of the OIDC login: {@code /oidc/login} sends the user to the provider, {@code /oidc/callback}
- * receives them back and opens a Nexus session.
+ * receives them back and opens a Nexus session, {@code /oidc/logout} ends the session at the provider.
  */
 @WebServlet("/oidc/*")
 @Component
@@ -65,7 +66,9 @@ class OidcServlet
       <!DOCTYPE html>
       <html lang="en"><head><title>Sign-in failed</title></head>
       <body><h1>Sign-in failed</h1>
-      <p>Single sign-on could not be completed. Reference: %s</p>
+      <p>%s</p>
+      <p>Reference: %s</p>
+      <p><a href="login">Try again</a></p>
       <p><a href="../">Back to Nexus Repository</a></p></body></html>
       """;
 
@@ -127,6 +130,9 @@ class OidcServlet
       else if ("/callback".equals(path)) {
         callback(request, response);
       }
+      else if ("/logout".equals(path)) {
+        logout(response);
+      }
       else {
         response.setStatus(HttpServletResponse.SC_NOT_FOUND);
       }
@@ -184,6 +190,24 @@ class OidcServlet
     log.info("Created session for OIDC user: {}", userId);
     eventManager.post(new LoginEvent(userId, OidcRealm.NAME));
     response.sendRedirect(config.uiBaseUrl() + login.returnTo());
+  }
+
+  /**
+   * Comes after the logout from Nexus, which is a request of its own that other sites cannot forge. This one can only
+   * lead to the provider, which asks the user before it ends their session there, or to the UI.
+   */
+  private void logout(final HttpServletResponse response) throws IOException, OidcLoginException {
+    OidcConfiguration config = requireUsable();
+    String location = config.uiBaseUrl();
+    if (config.providerLogout()) {
+      try {
+        location = client(config).logoutUri().map(URI::toString).orElse(location);
+      }
+      catch (OidcLoginException e) {
+        log.warn("Could not log out at the OIDC provider: {}", e.getMessage());
+      }
+    }
+    response.sendRedirect(location);
   }
 
   private static void openSession(final OidcAuthenticationToken token) throws OidcLoginException {
@@ -267,6 +291,6 @@ class OidcServlet
     log.debug("OIDC login refused, reference {}", reference, e);
     response.setStatus(e.getReason().status());
     response.setContentType("text/html;charset=UTF-8");
-    response.getWriter().write(ERROR_PAGE.formatted(reference));
+    response.getWriter().write(ERROR_PAGE.formatted(e.getReason().advice(), reference));
   }
 }

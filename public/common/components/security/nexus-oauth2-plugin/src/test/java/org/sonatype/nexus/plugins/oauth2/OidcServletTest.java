@@ -333,6 +333,93 @@ class OidcServletTest
   }
 
   @Test
+  void aCancelledLoginSaysSoAndOffersAnother() throws Exception {
+    Exchange login = get("/login", Map.of(), null);
+    Map<String, List<String>> callback = new java.util.HashMap<>(provider.signIn(URI.create(login.location())));
+    callback.remove("code");
+    callback.put("error", List.of("access_denied"));
+
+    Exchange answer = get("/callback", callback, login.cookie());
+
+    verify(answer.response).setStatus(401);
+    assertThat(answer.body.toString()).contains("cancelled", "href=\"login\"");
+    verify(subject, never()).login(any());
+  }
+
+  @Test
+  void anExpiredLoginSaysSo() throws Exception {
+    Exchange answer = get("/callback", Map.of("code", List.of("c"), "state", List.of("s")), null);
+
+    assertThat(answer.body.toString()).contains("took too long", "href=\"login\"");
+  }
+
+  @Test
+  void everyLackOfAccessLooksTheSame() throws Exception {
+    java.util.Set<String> pages = new java.util.HashSet<>();
+    for (Reason reason : List.of(Reason.ACCOUNT_DISABLED, Reason.NOT_AUTHORIZED, Reason.USERNAME_COLLISION,
+        Reason.INVALID_USERNAME)) {
+      doThrow(new OidcLoginException(reason, "detail")).when(accounts).admit(any());
+      Exchange login = get("/login", Map.of(), null);
+      Exchange answer = get("/callback", provider.signIn(URI.create(login.location())), login.cookie());
+      pages.add(answer.body.toString().replaceAll("[0-9a-f-]{36}", "reference"));
+    }
+
+    assertThat(pages).singleElement().asString().contains("administrator").doesNotContain("detail", "disabled");
+  }
+
+  @Test
+  void logoutEndsTheSessionAtTheProviderToo() throws Exception {
+    configuration.put("nexus.oidc.provider-logout", "true");
+    provider.metadata = withLogoutAt(provider.issuer() + "/logout");
+    servlet = newServlet();
+
+    String location = get("/logout", Map.of("post_logout_redirect_uri", List.of("https://evil.example.com")), null)
+        .location();
+
+    assertThat(location).startsWith(provider.issuer() + "/logout?")
+        .contains("client_id=nexus", "post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A8081%2F")
+        .doesNotContain("evil", "id_token_hint");
+  }
+
+  @Test
+  void logoutStaysInNexusUnlessTheProviderCanAndShouldTakePart() throws Exception {
+    provider.metadata = withLogoutAt(provider.issuer() + "/logout");
+    assertThat(get("/logout", Map.of(), null).location()).isEqualTo("http://localhost:8081/");
+
+    configuration.put("nexus.oidc.provider-logout", "true");
+    for (String endpoint : new String[]{null, "http://idp.example.com/logout"}) {
+      provider.metadata = endpoint == null ? json -> json : withLogoutAt(endpoint);
+      servlet = newServlet();
+      assertThat(get("/logout", Map.of(), null).location()).isEqualTo("http://localhost:8081/");
+    }
+
+    provider.close();
+    servlet = newServlet();
+    assertThat(get("/logout", Map.of(), null).location()).isEqualTo("http://localhost:8081/");
+  }
+
+  private static java.util.function.UnaryOperator<String> withLogoutAt(final String endpoint) {
+    return json -> json.replaceFirst("\\{", "{\"end_session_endpoint\":\"" + endpoint + "\",");
+  }
+
+  @Test
+  void theUiLearnsWhatItNeedsForThisUser() {
+    configuration.put("nexus.oidc.provider-name", "Example ID");
+    OidcStateContributor state = new OidcStateContributor(TestSettings.of(configuration::get), realmManager);
+    assertThat(state.getState()).containsEntry("ssoAdministration", true)
+        .containsEntry("ssoProviderName", "Example ID")
+        .containsEntry("ssoProviderLogout", false)
+        .containsEntry("ssoDownloadToken", false);
+
+    when(subject.getPrincipals())
+        .thenReturn(new org.apache.shiro.subject.SimplePrincipalCollection("jdoe", OidcRealm.NAME));
+    assertThat(state.getState()).containsEntry("ssoDownloadToken", true);
+    configuration.put("nexus.oidc.token-lifetime-days", "0");
+    assertThat(new OidcStateContributor(TestSettings.of(configuration::get), realmManager).getState())
+        .containsEntry("ssoDownloadToken", false);
+  }
+
+  @Test
   void unknownPathsAreNotFound() throws Exception {
     assertThat(get("/other", Map.of(), null).status).isEqualTo(404);
   }

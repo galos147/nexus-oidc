@@ -20,26 +20,51 @@ class OidcLoginException
 {
   enum Reason
   {
-    NOT_CONFIGURED(503),
-    PROVIDER_UNAVAILABLE(502),
-    PROVIDER_ERROR(401),
-    INVALID_STATE(400),
-    INVALID_TOKEN(401),
-    INVALID_USERNAME(403),
-    USERNAME_COLLISION(403),
-    NOT_AUTHORIZED(403),
-    ACCOUNT_DISABLED(403),
-    INTERNAL_ERROR(500);
+    NOT_CONFIGURED(503, Advice.UNAVAILABLE),
+    PROVIDER_UNAVAILABLE(502, Advice.UNAVAILABLE),
+    PROVIDER_ERROR(401, Advice.FAILED),
+    CANCELLED(401, Advice.CANCELLED),
+    INVALID_STATE(400, Advice.EXPIRED),
+    INVALID_TOKEN(401, Advice.FAILED),
+    INVALID_USERNAME(403, Advice.NO_ACCESS),
+    USERNAME_COLLISION(403, Advice.NO_ACCESS),
+    NOT_AUTHORIZED(403, Advice.NO_ACCESS),
+    ACCOUNT_DISABLED(403, Advice.NO_ACCESS),
+    INTERNAL_ERROR(500, Advice.FAILED);
 
     private final int status;
 
-    Reason(final int status) {
+    private final String advice;
+
+    Reason(final int status, final String advice) {
       this.status = status;
+      this.advice = advice;
+    }
+
+    /** What the user is told. It must not tell apart why somebody has no access. */
+    String advice() {
+      return advice;
     }
 
     int status() {
       return status;
     }
+  }
+
+  private static class Advice
+  {
+    static final String UNAVAILABLE =
+        "Single sign-on is not available at the moment. Try again later, or sign in with a local account.";
+
+    static final String FAILED = "Single sign-on could not be completed.";
+
+    static final String CANCELLED = "The sign-in was cancelled.";
+
+    static final String EXPIRED =
+        "The sign-in took too long, was already completed, or was started in another browser.";
+
+    static final String NO_ACCESS =
+        "You have no access to this Nexus Repository. Ask its administrator, and give them the reference below.";
   }
 
   private final Reason reason;

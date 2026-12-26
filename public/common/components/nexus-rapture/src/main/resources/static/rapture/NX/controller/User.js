@@ -132,6 +132,17 @@ Ext.define('NX.controller.User', {
   },
 
   /**
+   * Returns true if the current user signed in at an OIDC provider and so has no password in Nexus.
+   *
+   * @public
+   * @return {boolean}
+   */
+  isSsoUser: function () {
+    var user = NX.State.getUser();
+    return !!user && Ext.Array.contains(user.authenticatedRealms || [], 'OAuth2Realm');
+  },
+
+  /**
    * Begins the process of retrieving an authentication token that will be used for a subsequent action. The auth token
    * is requested thru the {@code authTokenRequest} event; if no listeners provide a token the user will be prompted
    * for their credentials in order to obtain one.
@@ -164,7 +175,14 @@ Ext.define('NX.controller.User', {
       token = 'cancel';
     }).always(function() {
       if (token !== 'cancel') {
-        if (!token) {
+        if (!token && me.isSsoUser()) {
+          // there is no password that Nexus could check
+          NX.Messages.warning(NX.I18n.get('User_Sso_No_Password_Message'));
+          if (options && Ext.isFunction(options.failure)) {
+            options.failure.call(options.scope, options);
+          }
+        }
+        else if (!token) {
           options = Ext.apply(options || {}, {authenticateAction: me.retrieveAuthenticationToken});
 
           me.showAuthenticateWindow(message, options);
@@ -275,6 +293,8 @@ Ext.define('NX.controller.User', {
 
     // TODO: Mask?
 
+    var logoutAtProvider = me.isSsoUser() && NX.State.getValue('ssoProviderLogout', false);
+
     Ext.Ajax.request({
       url: NX.util.Url.urlOf('service/rapture/session'),
       method: 'DELETE',
@@ -285,6 +305,8 @@ Ext.define('NX.controller.User', {
         if (location) {
           // No need to clear user state, href navigation clears all state automatically.
           window.location.href = location;
+        } else if (logoutAtProvider) {
+          window.location.href = NX.util.Url.urlOf('oidc/logout');
         } else {
           NX.State.setUser(undefined);
         }
