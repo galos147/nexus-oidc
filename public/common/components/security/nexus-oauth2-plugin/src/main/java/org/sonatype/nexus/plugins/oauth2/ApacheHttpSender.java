@@ -22,6 +22,8 @@ import com.nimbusds.oauth2.sdk.http.ReadOnlyHTTPResponse;
 import org.apache.http.Header;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.HttpClient;
+import org.apache.http.client.config.RequestConfig;
+import org.apache.http.client.methods.Configurable;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.entity.StringEntity;
@@ -30,6 +32,7 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * Sends the OIDC library's requests through a Nexus-managed HTTP client, so that proxy and trust settings apply.
+ * Redirects are never followed: only the validated endpoint itself may see credentials or supply keys.
  */
 class ApacheHttpSender
     implements HTTPRequestSender
@@ -44,7 +47,8 @@ class ApacheHttpSender
 
   @Override
   public ReadOnlyHTTPResponse send(final ReadOnlyHTTPRequest request) throws IOException {
-    RequestBuilder builder = RequestBuilder.create(request.getMethod().name()).setUri(request.getURI());
+    RequestBuilder builder = RequestBuilder.create(request.getMethod().name()).setUri(request.getURI())
+        .setConfig(withoutRedirects());
     request.getHeaderMap().forEach((name, values) -> values.forEach(value -> builder.addHeader(name, value)));
     if (request.getBody() != null) {
       // the Content-Type header is already among the copied headers
@@ -62,6 +66,14 @@ class ApacheHttpSender
       response.setBody(read(incoming.getEntity()));
       return response;
     });
+  }
+
+  private RequestConfig withoutRedirects() {
+    // a request-level config replaces the client's, so start from that one to keep its timeouts and proxy
+    RequestConfig defaults = client instanceof Configurable configurable ? configurable.getConfig() : null;
+    return (defaults == null ? RequestConfig.custom() : RequestConfig.copy(defaults))
+        .setRedirectsEnabled(false)
+        .build();
   }
 
   private static String read(final HttpEntity entity) throws IOException {

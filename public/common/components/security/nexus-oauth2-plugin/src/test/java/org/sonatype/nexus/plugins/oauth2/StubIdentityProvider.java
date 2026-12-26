@@ -39,6 +39,7 @@ import com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod;
 import com.nimbusds.oauth2.sdk.pkce.CodeVerifier;
 import com.nimbusds.oauth2.sdk.util.URLUtils;
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 /**
@@ -71,21 +72,38 @@ class StubIdentityProvider
 
   UnaryOperator<String> metadata = json -> json;
 
+  /** Path that answers with a redirect to an otherwise working copy of itself. */
+  String redirectedPath = "";
+
   int jwksRequests;
 
   StubIdentityProvider() throws IOException {
     server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
-    server.createContext("/.well-known/openid-configuration", exchange -> reply(exchange, 200, metadata.apply("""
+    serve("/.well-known/openid-configuration", exchange -> reply(exchange, 200, metadata.apply("""
         {"issuer":"%1$s","authorization_endpoint":"%1$s/authorize","token_endpoint":"%1$s/token",
         "jwks_uri":"%1$s/jwks","response_types_supported":["code"],"subject_types_supported":["public"],
         "id_token_signing_alg_values_supported":["RS256"],"code_challenge_methods_supported":["S256"]}"""
         .formatted(issuer()))));
-    server.createContext("/jwks", exchange -> {
+    serve("/jwks", exchange -> {
       jwksRequests++;
       reply(exchange, 200, new JWKSet(publishedKey.toPublicJWK()).toString());
     });
-    server.createContext("/token", this::token);
+    serve("/token", this::token);
     server.start();
+  }
+
+  private void serve(final String path, final HttpHandler handler) {
+    server.createContext("/moved" + path, handler);
+    server.createContext(path, exchange -> {
+      if (path.equals(redirectedPath)) {
+        exchange.getResponseHeaders().add("Location", issuer() + "/moved" + path);
+        // 307 keeps method and body, so a followed token request would resend code and credentials
+        reply(exchange, 307, "");
+      }
+      else {
+        handler.handle(exchange);
+      }
+    });
   }
 
   static RSAKey newKey(final String id) {

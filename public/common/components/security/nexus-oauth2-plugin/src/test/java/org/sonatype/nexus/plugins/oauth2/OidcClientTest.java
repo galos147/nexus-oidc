@@ -31,6 +31,7 @@ import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.oauth2.sdk.util.URLUtils;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
+import org.apache.http.impl.client.LaxRedirectStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class OidcClientTest
 {
-  private final CloseableHttpClient http = HttpClients.createDefault();
+  private final CloseableHttpClient http = HttpClients.custom().setRedirectStrategy(new LaxRedirectStrategy()).build();
 
   private StubIdentityProvider provider;
 
@@ -298,6 +299,14 @@ class OidcClientTest
     provider.metadata = json -> json.replace("[\"S256\"]", "[\"plain\"]");
 
     assertRejected(Reason.PROVIDER_UNAVAILABLE, "S256");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/.well-known/openid-configuration", "/jwks", "/token"})
+  void neverFollowsRedirectsFromAValidatedEndpoint(final String path) {
+    provider.redirectedPath = path;
+
+    assertThatExceptionOfType(OidcLoginException.class).isThrownBy(this::login);
   }
 
   @Test
