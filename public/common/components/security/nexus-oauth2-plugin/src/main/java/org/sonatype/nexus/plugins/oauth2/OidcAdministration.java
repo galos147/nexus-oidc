@@ -74,6 +74,8 @@ class OidcAdministration
 
   private final OidcSessions sessions;
 
+  private final OidcTokens tokens;
+
   private final OidcAudit audit;
 
   private final RealmManager realmManager;
@@ -86,6 +88,7 @@ class OidcAdministration
       final OidcAccounts accounts,
       final OidcRoles roles,
       final OidcSessions sessions,
+      final OidcTokens tokens,
       final OidcAudit audit,
       final RealmManager realmManager,
       final SecuritySystem securitySystem)
@@ -94,6 +97,7 @@ class OidcAdministration
     this.accounts = requireNonNull(accounts);
     this.roles = requireNonNull(roles);
     this.sessions = requireNonNull(sessions);
+    this.tokens = requireNonNull(tokens);
     this.audit = requireNonNull(audit);
     this.realmManager = requireNonNull(realmManager);
     this.securitySystem = requireNonNull(securitySystem);
@@ -214,7 +218,8 @@ class OidcAdministration
       Set<String> assigned = roles.assigned().getOrDefault(userId, Set.of());
       UserSummary summary = summary(account, assigned);
       return new UserDetails(summary, new TreeSet<>(roles.of(account)), new TreeSet<>(assigned),
-          roles.permissionsOf(summary.roles()), sessions.countOf(userId), isCurrentUser(userId),
+          roles.permissionsOf(summary.roles()), sessions.countOf(userId),
+          tokens.find(userId).map(OidcTokens.Validity::expires).orElse(null), isCurrentUser(userId),
           audit.of(userId)
               .stream()
               .map(event -> new Event(event.getOccurred(), event.getType(), event.getInitiator(), event.getDetail()))
@@ -256,6 +261,15 @@ class OidcAdministration
     int ended = sessions.endAllOf(userId, "ended by an administrator");
     audit.user("sessions ended", userId, Map.of("sessions", ended));
     return ended;
+  }
+
+  void revokeToken(final String userId) throws UserNotFoundException {
+    if (accounts.find(userId).isEmpty()) {
+      throw new UserNotFoundException(userId);
+    }
+    if (tokens.revoke(userId)) {
+      audit.user("token revoked", userId, Map.of());
+    }
   }
 
   /** Forgets an account. If the provider still lets the person in, they get a new one at their next login. */

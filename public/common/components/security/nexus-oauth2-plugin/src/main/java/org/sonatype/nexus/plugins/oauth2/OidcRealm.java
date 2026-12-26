@@ -19,11 +19,16 @@ import org.sonatype.nexus.common.Description;
 import org.sonatype.nexus.security.authz.PermissionCachingAuthorizingRealm;
 import org.sonatype.nexus.security.authz.PrincipalPermissionsCacheFactory;
 
+import jakarta.inject.Provider;
+import jakarta.servlet.http.HttpServletRequest;
+import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
 import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.authc.DisabledAccountException;
+import org.apache.shiro.authc.IncorrectCredentialsException;
 import org.apache.shiro.authc.UnknownAccountException;
+import org.apache.shiro.authc.UsernamePasswordToken;
 import org.apache.shiro.authc.credential.AllowAllCredentialsMatcher;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.authz.SimpleAuthorizationInfo;
@@ -47,19 +52,30 @@ class OidcRealm
 {
   static final String NAME = "OAuth2Realm";
 
+  /** Where repository content is served from; the container has already resolved the address to it. */
+  private static final String REPOSITORIES = "/repository";
+
   private final OidcRoles roles;
 
   private final OidcIdentityStore store;
+
+  private final OidcTokens tokens;
+
+  private final Provider<HttpServletRequest> request;
 
   @Autowired
   OidcRealm(
       final OidcRoles roles,
       final OidcIdentityStore store,
+      final OidcTokens tokens,
+      final Provider<HttpServletRequest> request,
       final PrincipalPermissionsCacheFactory principalPermissionsCacheFactory)
   {
     super(NAME, principalPermissionsCacheFactory);
     this.roles = requireNonNull(roles);
     this.store = requireNonNull(store);
+    this.tokens = requireNonNull(tokens);
+    this.request = requireNonNull(request);
     setAuthenticationTokenClass(OidcAuthenticationToken.class);
     // the credential, the provider's signature, was verified before the token could be created
     setCredentialsMatcher(new AllowAllCredentialsMatcher());
@@ -67,7 +83,16 @@ class OidcRealm
   }
 
   @Override
+  public boolean supports(final AuthenticationToken token) {
+    return super.supports(token)
+        || (token instanceof UsernamePasswordToken password && OidcTokens.isToken(password.getPassword()));
+  }
+
+  @Override
   protected AuthenticationInfo doGetAuthenticationInfo(final AuthenticationToken token) {
+    if (token instanceof UsernamePasswordToken password) {
+      return authenticateDownload(password);
+    }
     OidcAuthenticationToken oidcToken = (OidcAuthenticationToken) token;
     OidcIdentityData account = store.read(oidcToken.getIssuer(), oidcToken.getSubject())
         .filter(found -> oidcToken.getPrincipal().equals(found.getUserId()))
@@ -76,6 +101,21 @@ class OidcRealm
       throw new DisabledAccountException("The OIDC account is disabled or has no role");
     }
     return new SimpleAuthenticationInfo(account.getUserId(), oidcToken.getCredentials(), NAME);
+  }
+
+  /**
+   * Download tokens open repository content and nothing else. They end up in configuration files, so they must be worth
+   * less than the session they were made in: no user interface, no REST API, no confirming of a password.
+   */
+  private AuthenticationInfo authenticateDownload(final UsernamePasswordToken token) {
+    if (!REPOSITORIES.equals(request.get().getServletPath())
+        // Shiro would store the user in a session that exists already
+        || SecurityUtils.getSubject().getSession(false) != null) {
+      throw new IncorrectCredentialsException("Download tokens only give access to repository content");
+    }
+    return tokens.authenticate(token.getUsername(), token.getPassword())
+        .map(userId -> new SimpleAuthenticationInfo(userId, token.getCredentials(), NAME))
+        .orElseThrow(() -> new IncorrectCredentialsException("Unknown or expired download token"));
   }
 
   /**

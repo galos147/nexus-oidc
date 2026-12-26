@@ -131,7 +131,7 @@ public final class OidcConfiguration
         Duration.ofMinutes(number(SESSION_LIFETIME, optional(properties, SESSION_LIFETIME, "480"), 1,
             MAXIMUM_SESSION_MINUTES));
     this.tokenLifetime =
-        Duration.ofDays(number(TOKEN_LIFETIME, optional(properties, TOKEN_LIFETIME, "90"), 0, MAXIMUM_TOKEN_DAYS));
+        Duration.ofDays(number(TOKEN_LIFETIME, optional(properties, TOKEN_LIFETIME, "30"), 0, MAXIMUM_TOKEN_DAYS));
     this.emailClaim = optional(properties, EMAIL_CLAIM, "email");
     this.providerName = optional(properties, PROVIDER_NAME, "Single Sign-On");
     if (providerName.length() > MAXIMUM_NAME_LENGTH) {

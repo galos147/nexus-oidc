@@ -47,7 +47,7 @@ public class OidcSettingsData
 
   private String sessionLifetimeMinutes = "480";
 
-  private String tokenLifetimeDays = "90";
+  private String tokenLifetimeDays = "30";
 
   private boolean providerLogout;
 

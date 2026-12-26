@@ -51,6 +51,8 @@ class OidcUserManager
 
   private final OidcEventStore events;
 
+  private final OidcTokens tokens;
+
   private final SecurityConfigurationManager securityConfiguration;
 
   @Autowired
@@ -59,6 +61,7 @@ class OidcUserManager
       final OidcRoles roles,
       final OidcIdentityStore store,
       final OidcEventStore events,
+      final OidcTokens tokens,
       final SecurityConfigurationManager securityConfiguration,
       final EventManager eventManager)
   {
@@ -67,6 +70,7 @@ class OidcUserManager
     this.roles = requireNonNull(roles);
     this.store = requireNonNull(store);
     this.events = requireNonNull(events);
+    this.tokens = requireNonNull(tokens);
     this.securityConfiguration = requireNonNull(securityConfiguration);
   }
 
@@ -124,6 +128,8 @@ class OidcUserManager
     catch (NoSuchRoleMappingException e) {
       log.trace("No role mapping for {}", userId, e);
     }
+    // Nexus purges keys by user source, but they are stored by realm
+    tokens.revoke(userId);
     store.delete(userId);
     events.deleteAll(userId);
     return user;

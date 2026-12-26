@@ -227,6 +227,17 @@ public class SsoAdministrationResource
   }
 
   @DELETE
+  @Path("users/{userId}/token")
+  @RequiresAuthentication
+  @RequiresPermissions(ADMINISTRATOR)
+  public UserDetails revokeToken(@PathParam("userId") final String userId) {
+    return attempt(() -> {
+      administration.revokeToken(userId);
+      return getUser(userId);
+    });
+  }
+
+  @DELETE
   @Path("users/{userId}")
   @RequiresAuthentication
   @RequiresPermissions(ADMINISTRATOR)

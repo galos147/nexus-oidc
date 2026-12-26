@@ -57,7 +57,7 @@ class OidcEffectivePermissionsTest
     PrincipalPermissionsCacheFactory caches =
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1);
 
-    OidcRealm oidc = new OidcRealm(TestSettings.roles(settings), store, caches);
+    OidcRealm oidc = new OidcRealm(TestSettings.roles(settings), store, mock(OidcTokens.class), () -> null, caches);
     oidc.setRolePermissionResolver(role -> List.of(new WildcardPermission("role:" + role)));
     DefaultRoleRealm defaultRole = new DefaultRoleRealm(caches,
         new StaticListableBeanFactory(Map.of("oidc", new OidcDefaultRoleExemption()))

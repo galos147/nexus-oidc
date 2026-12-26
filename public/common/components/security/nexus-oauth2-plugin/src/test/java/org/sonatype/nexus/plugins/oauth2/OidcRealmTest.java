@@ -55,6 +55,8 @@ class OidcRealmTest
 
   private final OidcEventStore events = mock(OidcEventStore.class);
 
+  private final OidcTokens tokens = mock(OidcTokens.class);
+
   private final SecurityConfigurationManager securityConfiguration = mock(SecurityConfigurationManager.class);
 
   private OidcIdentityData account;
@@ -87,10 +89,10 @@ class OidcRealmTest
         "nexus.oidc.group-role-mapping", "devs=dev,reader,deleted-role"))::get);
 
     roles = TestSettings.roles(settings);
-    realm = new OidcRealm(roles, store,
+    realm = new OidcRealm(roles, store, tokens, () -> null,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
     realm.setRolePermissionResolver(role -> List.of(new WildcardPermission("role:" + role)));
-    userManager = new OidcUserManager(settings, roles, store, events, securityConfiguration, mock(EventManager.class));
+    userManager = new OidcUserManager(settings, roles, store, events, tokens, securityConfiguration, mock(EventManager.class));
   }
 
   @Test
@@ -169,7 +171,7 @@ class OidcRealmTest
   @Test
   void invalidSettingsDisableTheRealmInsteadOfBreakingStartup() {
     OidcSettings broken = TestSettings.of(name -> null);
-    OidcRealm disabled = new OidcRealm(TestSettings.roles(broken), store,
+    OidcRealm disabled = new OidcRealm(TestSettings.roles(broken), store, tokens, () -> null,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
 
     assertThat(broken.get()).isEmpty();
@@ -206,6 +208,7 @@ class OidcRealmTest
     verify(securityConfiguration).deleteUserRoleMapping("jdoe", "OAuth2");
     // nor may the next person see what this one did
     verify(events).deleteAll("jdoe");
+    verify(tokens).revoke("jdoe");
   }
 
   @Test

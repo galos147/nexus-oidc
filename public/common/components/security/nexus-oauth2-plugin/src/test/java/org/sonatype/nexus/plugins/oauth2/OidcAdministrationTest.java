@@ -84,6 +84,8 @@ public class OidcAdministrationTest
 
   private final OidcSessions sessions = mock(OidcSessions.class);
 
+  private final OidcTokens tokens = mock(OidcTokens.class);
+
   private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
 
   private final Map<String, String> secretsById = new HashMap<>();
@@ -132,7 +134,7 @@ public class OidcAdministrationTest
     audit = new OidcAudit(eventStore, initiator);
     audit.setAuditRecorder(auditRecorder);
     administration =
-        new OidcAdministration(settings, accounts, roles, sessions, audit, realmManager, securitySystem);
+        new OidcAdministration(settings, accounts, roles, sessions, tokens, audit, realmManager, securitySystem);
 
     administration.saveSettings(valid(), "s3cr3t");
     administration.mapGroup("admins", List.of("nx-admin"), true);
@@ -344,6 +346,17 @@ public class OidcAdministrationTest
     when(security.listUserRoleMappings()).thenReturn(List.of(direct));
 
     assertThat(find(null, "no-access", null, null)).containsExactly("carol");
+  }
+
+  @Test
+  public void anAdministratorCanRevokeATokenButNeverSeesIt() throws Exception {
+    when(tokens.revoke("alice")).thenReturn(true);
+
+    administration.revokeToken("alice");
+
+    verify(tokens).revoke("alice");
+    assertThat(administration.user("alice").orElseThrow().events()).extracting(SsoApi.Event::type)
+        .containsExactly("token revoked");
   }
 
   @Test

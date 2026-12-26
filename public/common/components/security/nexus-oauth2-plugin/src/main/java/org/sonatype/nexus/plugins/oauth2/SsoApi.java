@@ -152,12 +152,14 @@ public final class SsoApi
   {
   }
 
+  /** @param tokenExpires {@code null} without a working download token */
   public record UserDetails(
       UserSummary user,
       Set<String> groupRoles,
       Set<String> assignedRoles,
       Set<String> permissions,
       int sessions,
+      OffsetDateTime tokenExpires,
       boolean isYou,
       List<Event> events)
   {
