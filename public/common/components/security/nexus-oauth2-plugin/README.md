@@ -33,7 +33,14 @@ Nexus Repository Core. SSO is part of it and stays off until an administrator en
    *Add to ID token* on.
 6. Copy the secret from the *Credentials* tab.
 
-Other providers need the same: a confidential client, PKCE with S256, and the groups in the ID token.
+### Other providers
+
+Nothing here is specific to Keycloak, but only Keycloak has been tested. A provider needs OpenID Connect with a client
+secret, PKCE with S256, https, and the groups **in the ID token**. One provider can be set up at a time.
+
+- Microsoft Entra ID normally sends the IDs of groups, not their names; map the IDs. It leaves the groups out for users
+  who are in very many, and they are refused.
+- Google sends no groups, and GitHub offers no OpenID Connect for users. Put Keycloak in between, as for SAML or LDAP.
 
 ## Set up Nexus
 
@@ -97,6 +104,15 @@ select one for its identity, groups, permissions and recent events.
 
 If a username must move to another person at the provider, delete the old account in Nexus first. Nothing is ever linked
 automatically.
+
+### Only signed-in users may download
+
+1. *Security > Anonymous Access*: untick *Allow anonymous users to access the server*. While it is ticked, anybody who
+   reaches the server can download, with or without SSO.
+2. *Security > Roles*: create a role with `nx-repository-view-*-*-read` to download and `nx-repository-view-*-*-browse`
+   to see the content in the UI. For one repository, use its own privileges, such as
+   `nx-repository-view-maven2-maven-releases-read`.
+3. Map the provider groups to this role, and assign it to local users under *Security > Users*.
 
 ## Download tokens
 
