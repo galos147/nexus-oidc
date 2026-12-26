@@ -1,96 +1,195 @@
 # nexus-oauth2-plugin
 
-Native OpenID Connect login for Nexus Repository Core: authorization code flow with PKCE (S256), as a Shiro realm next
-to local login. Phase 1, tested with Keycloak 26.8.4.
+Native OpenID Connect (OIDC) sign-in for Nexus Repository: authorization code flow with PKCE, next to local sign-in,
+administered under *Security > Single Sign-On*. Tested with Keycloak 26.8.4.
 
-## Try it with the bundled Keycloak
+Contents: [Build and install](#build-and-install) · [Set up Keycloak](#set-up-keycloak) ·
+[Set up Nexus](#set-up-nexus) · [Users and roles](#users-and-roles) · [Download tokens](#download-tokens) ·
+[Sessions and signing out](#sessions-and-signing-out) · [Troubleshooting](#troubleshooting) ·
+[Upgrade and rollback](#upgrade-and-rollback) · [Supported deployments](#supported-deployments) ·
+[Limitations](#limitations) · [Development](#development)
+
+How it is built: [ARCHITECTURE.md](../../../../../docs/ARCHITECTURE.md). What it protects against:
+[SECURITY.md](../../../../../docs/SECURITY.md).
+
+## Build and install
+
+Needs JDK 25 and Node with Corepack. In a copy of the repository:
 
 ```shell
-docker compose -f src/test/keycloak/docker-compose.yml up -d
-curl http://localhost:8180/realms/nexus/.well-known/openid-configuration
+mvn -Ppublic -DskipTests clean install
 ```
 
-| Keycloak user | Password | Group | Result in Nexus |
-|---|---|---|---|
-| `alice` | `alice-password` | `nexus-admins` | administrator |
-| `bob` | `bob-password` | `nexus-developers` | role `oidc-developer` |
-| `carol` | `carol-password` | `unrelated` | refused, group not mapped |
-| `admin` | `admin-password` | `nexus-admins` | refused, name belongs to the local administrator |
+The distribution is `public/selfhosted/assemblies/nexus-repository-core/target/assembly`. Install it like any other
+Nexus Repository Core. SSO is part of it and stays off until an administrator enables it.
 
-These credentials are for local development only. The Keycloak console is at <http://localhost:8180> (`admin`/`admin`).
+## Set up Keycloak
 
-## Configure Nexus
+1. Create a client: type *OpenID Connect*, *Client authentication* on, only *Standard flow* enabled.
+2. *Valid redirect URIs*: the public address of Nexus plus `/oidc/callback`, exactly, without wildcards.
+3. *Valid post logout redirect URIs*: the public address of Nexus plus `/`. Only needed to sign out at Keycloak too.
+4. *Advanced > Proof Key for Code Exchange*: `S256`.
+5. *Client scopes > nexus-dedicated > Add mapper > Group Membership*: claim name `groups`, *Full group path* off,
+   *Add to ID token* on.
+6. Copy the secret from the *Credentials* tab.
 
-In `<data directory>/etc/nexus.properties`:
+Other providers need the same: a confidential client, PKCE with S256, and the groups in the ID token.
 
-```properties
-nexus.oidc.enabled=true
-nexus.oidc.issuer=http://localhost:8180/realms/nexus
-nexus.oidc.client-id=nexus
-nexus.oidc.client-secret-file=/path/outside/the/data/directory/client-secret
-nexus.oidc.redirect-uri=http://localhost:8081/oidc/callback
-nexus.oidc.group-role-mapping=nexus-admins=nx-admin;nexus-developers=oidc-developer
-```
+## Set up Nexus
+
+Sign in as a local administrator and open *Security > Single Sign-On*. Only administrators (`nexus:*`) see it.
+
+1. *Group Mappings*: map at least one provider group to roles. Without a mapping nobody can sign in with SSO.
+2. *Configuration*: enter issuer, client ID, client secret and redirect URI, then *Test Configuration*. The test checks
+   discovery, issuer and signing keys. It does not send the secret, so only a real sign-in proves that right.
+3. Tick *Enable single sign-on* and save. This also activates the two realms that are needed, and takes effect at once.
+
+Enabling is refused while there is no active local administrator: that account is the way back in when the provider
+fails. The sign-in page then offers SSO beside the local form.
+
+Everything must use https, except on localhost. The secret is stored encrypted and never shown again; leave its field
+empty to keep it. A new issuer needs a new secret, so that a stored one cannot be sent elsewhere.
+
+### Properties instead of the UI
+
+For automated installations, `<data directory>/etc/nexus.properties` can hold the first settings. They apply until
+somebody saves in the UI; from then on only the stored settings count.
 
 | Property | Default | Notes |
 |---|---|---|
-| `nexus.oidc.enabled` | `false` | Without it the module registers nothing but its database table |
+| `nexus.oidc.enabled` | not set | `true` enables SSO; not set leaves it to the UI; `false` removes the feature, UI included |
 | `nexus.oidc.issuer` | required | Exactly as in the provider's discovery document |
 | `nexus.oidc.client-id` | required | |
 | `nexus.oidc.client-secret-file` | | Or environment variable `NEXUS_OIDC_CLIENT_SECRET`. A plain property is refused |
 | `nexus.oidc.redirect-uri` | required | Public address of Nexus plus `/oidc/callback` |
-| `nexus.oidc.group-role-mapping` | required | `group=roleId,roleId;group=roleId`. Unmapped groups grant nothing |
+| `nexus.oidc.group-role-mapping` | | `group=roleId,roleId;group=roleId` |
+| `nexus.oidc.provider-name` | `Single Sign-On` | Shown on the sign-in button |
 | `nexus.oidc.scopes` | `openid profile email` | |
-| `nexus.oidc.username-claim` | `preferred_username` | Used at first login only |
+| `nexus.oidc.username-claim` | `preferred_username` | Used at the first sign-in only |
+| `nexus.oidc.email-claim` | `email` | For display, never to recognise anybody |
 | `nexus.oidc.groups-claim` | `groups` | Must be in the ID token |
 | `nexus.oidc.allowed-algorithms` | `RS256` | RSA and EC algorithms only, comma separated |
+| `nexus.oidc.session-lifetime-minutes` | `480` | See [Sessions](#sessions-and-signing-out) |
+| `nexus.oidc.token-lifetime-days` | `30` | `0` allows no download tokens |
+| `nexus.oidc.provider-logout` | `false` | Also offer to sign out at the provider |
 
-Everything must use https, except on localhost. Settings are read at startup. Invalid settings are logged and disable
-OIDC login; Nexus still starts and local login still works.
+With properties alone, activate the realm "OpenID Connect Realm" once under *Security > Realms*, and keep the local
+realm active. Invalid settings are logged and disable SSO; Nexus still starts.
 
-Then activate the realm, once, under *Security > Realms* ("OpenID Connect Realm") or with:
+## Users and roles
 
-```shell
-curl -u admin -X PUT -H 'Content-Type: application/json' \
-  -d '["NexusAuthenticatingRealm","OAuth2Realm"]' http://localhost:8081/service/rest/v1/security/realms/active
-```
-
-This call replaces the whole list, so include every realm in use. Keep `NexusAuthenticatingRealm` active: it is the way
-back in if the provider is unavailable.
-
-## Configure another Keycloak realm
-
-1. Create a client: type *OpenID Connect*, *Client authentication* on, only *Standard flow* enabled.
-2. *Valid redirect URIs*: exactly the value of `nexus.oidc.redirect-uri`, without wildcards.
-3. *Advanced > Proof Key for Code Exchange*: `S256`.
-4. *Client scopes > nexus-dedicated > Add mapper > Group Membership*: claim name `groups`, *Full group path* off,
-   *Add to ID token* on.
-5. Copy the secret from the *Credentials* tab into the secret file.
-
-## How accounts work
+An account appears at a person's first SSO sign-in. *Single Sign-On > Users* lists, searches and filters accounts;
+select one for its identity, groups, permissions and recent events.
 
 - A person is recognised by issuer and subject (`iss` + `sub`), never by email or username.
-- The username is fixed at first login. A name held by a local user, or by another OIDC user, is refused.
-- Roles follow the groups in the latest login. A user with no mapped group is refused.
-- Deleting an OIDC user also removes roles assigned to that name.
+- The username is fixed at the first sign-in. A name held by a local user, or by another SSO user, is refused.
+- Roles = those mapped from the groups of the latest sign-in + those assigned to the user in Nexus.
+- Somebody without a mapped group is refused, even with assigned roles.
+- A group grants nothing unless it is mapped, whatever it is called. The capability *Default Role* does not apply.
+- Before a mapping is saved, the page shows which users gain or lose what. Roles that make somebody an administrator,
+  or let them become one, need a confirmation.
 
-A refused login shows only a reference number; search for it in `nexus.log` to find the reason.
+| Action | Effect |
+|---|---|
+| Disable account | Sessions and download token stop at once; the person cannot sign in |
+| End sessions | Signed out everywhere, may sign in again |
+| Delete account | Removes roles, token and history. Whoever still has a mapped group gets a new account at the next sign-in |
 
-## Tests
+If a username must move to another person at the provider, delete the old account in Nexus first. Nothing is ever linked
+automatically.
 
-Unit tests run with the module. The end-to-end test needs Keycloak running and a built distribution:
+## Download tokens
+
+SSO users have no password in Nexus. For Maven, curl, NuGet and other tools they create a token under
+*user menu > Download Token*, and use it with their username:
 
 ```shell
-mvn -pl :nexus-oauth2-plugin test -Ppublic -Dtest=KeycloakLoginIT \
-  -Dnexus.oidc.it.jar=<absolute path>/nexus-repository-core-3.98.1-01.jar
+curl -u bob -O https://nexus.example.com/repository/maven-releases/org/example/app/1.0/app-1.0.jar
 ```
+
+```xml
+<server>
+  <id>nexus</id>
+  <username>bob</username>
+  <password>nxsso_...</password>
+</server>
+```
+
+A token is shown once and there is one per user. It opens `/repository/` with the permissions of its owner, including
+uploads if they have that permission, and nothing else: no UI and no REST API. It expires after 30 days by default, and
+stops as soon as its owner is disabled, deleted or loses access in Nexus. Administrators can revoke it but not see it.
+
+Because Nexus does not hear of changes at the provider, a token of somebody disabled there works until it expires.
+Disable the account in Nexus as well, or choose a short lifetime.
+
+## Sessions and signing out
+
+- A session ends when idle like any other, and at the latest after the session lifetime (8 hours by default).
+- Disabling or deleting an account, changing a mapping, or switching SSO off in Nexus acts on open sessions at once.
+- Being disabled or losing a group **at the provider** takes effect at the next sign-in or at the end of the session
+  lifetime. To shut somebody out immediately, disable the account in Nexus too.
+- Signing out ends the Nexus session. With *Also offer to sign out at the provider*, the browser then goes to the
+  provider, which asks whether to end its session as well. Without it, the next SSO sign-in may need no password.
+
+Actions that ask for a password again, such as showing the NuGet API key, are not available to SSO users: Nexus has no
+password to check. A message says so; download tokens serve the same purpose.
+
+## Troubleshooting
+
+A failed sign-in shows a reference number. *Single Sign-On > Diagnostics* lists recent failures with it, and
+`nexus.log` has the same line. Neither contains codes, tokens or secrets.
+
+| Symptom | Likely cause |
+|---|---|
+| "You have no access to this Nexus Repository" | No mapped group, account disabled, or the username belongs to somebody else; the reason is in the diagnostics |
+| No groups arrive | The mapper is missing, does not add to the ID token, or uses another claim name |
+| "The sign-in took too long…" | More than five minutes at the provider, the back button, or Nexus was restarted meanwhile |
+| Test says "names a different issuer" | Issuer differs, often by a trailing slash or by http/https |
+| Provider refuses the redirect URI | It must match in both places exactly |
+| No SSO button | SSO is off, its settings are invalid, or the realm "OpenID Connect Realm" is not active |
+| Nobody can sign in with SSO | Sign in locally. Should the local realm be off while SSO is on, a restart activates it again |
+
+## Upgrade and rollback
+
+The database tables are created and extended at startup. Back up the data directory before an upgrade, as always.
+Settings in `nexus.properties` keep working after an upgrade until somebody saves in the UI.
+
+To go back to a version of Nexus without this module, first remove "OpenID Connect Realm" from the active realms. The
+tables `oidc_*` stay behind unused. Local users and roles are not touched.
+
+## Supported deployments
+
+One node with server-side sessions, on H2 or PostgreSQL as far as Nexus supports them; tested on H2. With
+`nexus.jwt.enabled=true` the module stays off and says so in the log. This edition refuses to start clustered.
 
 ## Limitations
 
-- Browser login only. Maven, APT and other clients need a local account.
-- Server-side sessions only: with `nexus.jwt.enabled=true` or a clustered datastore the module stays off.
-- Logging out ends the Nexus session, not the one at the provider.
-- Group changes and disabled users take effect at the next login; an open session lasts until it times out.
-- OIDC users cannot confirm actions that ask for a password again.
-- `request.log` records callback addresses including the authorization code. The code is single-use and bound to the
-  browser's login by PKCE, but treat that log as sensitive.
+- No back-channel logout; see [Sessions](#sessions-and-signing-out).
+- Usernames must consist of ASCII letters, digits and `. _ @ + -`.
+- Pending sign-ins are kept in memory; a restart in the middle of one means starting again.
+- If one person signs in for the first time twice at the same moment, one of the two may be refused. Trying again works.
+- Holders of `nexus:users:update` can assign roles to SSO users through the stock users API, as they can to all users.
+- The stock *Users* page can still disable the last local administrator. Diagnostics then report it.
+
+## Development
+
+```shell
+docker compose -f src/test/keycloak/docker-compose.yml up -d
+```
+
+| Keycloak user | Password | Group | Result in Nexus |
+|---|---|---|---|
+| `alice` | `alice-password` | `nexus-admins` | administrator, if mapped to `nx-admin` |
+| `bob` | `bob-password` | `nexus-developers` | the role mapped to that group |
+| `carol` | `carol-password` | `unrelated` | refused, group not mapped |
+| `admin` | `admin-password` | `nexus-admins` | refused, name belongs to the local administrator |
+
+Issuer `http://localhost:8180/realms/nexus`, client `nexus`, secret `nexus-development-secret`, console
+<http://localhost:8180> (`admin`/`admin`). These credentials are for local development only.
+
+Unit tests run with the module. The end-to-end tests need this Keycloak and a built distribution:
+
+```shell
+mvn -pl :nexus-oauth2-plugin test -Ppublic -Dtest=KeycloakLoginIT,SsoAdministrationIT \
+  -Dnexus.oidc.it.jar=<absolute path>/nexus-repository-core-3.98.1-01.jar
+```

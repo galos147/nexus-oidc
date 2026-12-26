@@ -25,3 +25,8 @@ out
 # Zion
 .zion/
 variables.properties
+
+# Yarn
+.yarn/
+.pnp.*
+node_modules/

@@ -13,6 +13,19 @@
 
 -->
 
+# Nexus Repository Core with OpenID Connect sign-in
+
+This is an unofficial fork of [sonatype/nexus-public](https://github.com/sonatype/nexus-public) 3.98.1-01, neither made
+nor supported by Sonatype. It adds sign-in with an OpenID Connect provider such as Keycloak, administered in the Nexus
+UI, and download tokens for the users who sign in that way.
+
+- [Guide for administrators and users](public/common/components/security/nexus-oauth2-plugin/README.md)
+- [Install and try it out](docs/INSTALLATION.md)
+- [Release notes](docs/RELEASE_NOTES.md), [changelog](docs/CHANGELOG.md), [test report](docs/TEST_REPORT.md)
+- [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [licences](docs/THIRD_PARTY.md)
+
+To build this fork, follow [docs/INSTALLATION.md](docs/INSTALLATION.md). The text below is upstream's.
+
 # Sonatype Nexus Repository Core
 
 Sonatype Nexus Repository is the single source of truth for all your internal and third-party binaries, components, and packages. Integrate all your development tools into a centralized binary repository manager so that you can choose the best open source components, optimize your build performance, and ship code quickly while increasing visibility across your SDLC.
