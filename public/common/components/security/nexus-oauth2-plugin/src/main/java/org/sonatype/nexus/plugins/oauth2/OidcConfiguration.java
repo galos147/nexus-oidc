@@ -18,6 +18,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -62,6 +63,10 @@ public final class OidcConfiguration
 
   private static final String GROUP_ROLES = PREFIX + "group-role-mapping";
 
+  private static final String SESSION_LIFETIME = PREFIX + "session-lifetime-minutes";
+
+  private static final int MAXIMUM_SESSION_MINUTES = 7 * 24 * 60;
+
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
   private final String issuer;
@@ -82,6 +87,8 @@ public final class OidcConfiguration
 
   private final Map<String, Set<String>> groupRoles;
 
+  private final Duration sessionLifetime;
+
   private OidcConfiguration(final UnaryOperator<String> properties) {
     this.issuer = secureUri(ISSUER, required(properties, ISSUER)).toString();
     this.clientId = required(properties, CLIENT_ID);
@@ -98,6 +105,7 @@ public final class OidcConfiguration
     this.groupsClaim = optional(properties, GROUPS_CLAIM, "groups");
     this.allowedAlgorithms = parseAlgorithms(optional(properties, ALGORITHMS, "RS256"));
     this.groupRoles = parseGroupRoles(required(properties, GROUP_ROLES));
+    this.sessionLifetime = parseLifetime(optional(properties, SESSION_LIFETIME, "480"));
   }
 
   static OidcConfiguration load(final UnaryOperator<String> properties) {
@@ -144,6 +152,18 @@ public final class OidcConfiguration
     catch (IOException | InvalidPathException e) { // NOSONAR the cause could quote file content
       throw invalid(CLIENT_SECRET_FILE, "could not be read");
     }
+  }
+
+  private static Duration parseLifetime(final String value) {
+    try {
+      int minutes = Integer.parseInt(value);
+      if (minutes >= 1 && minutes <= MAXIMUM_SESSION_MINUTES) {
+        return Duration.ofMinutes(minutes);
+      }
+    }
+    catch (NumberFormatException e) { // NOSONAR reported below
+    }
+    throw invalid(SESSION_LIFETIME, "must be a number from 1 to " + MAXIMUM_SESSION_MINUTES);
   }
 
   private static Set<JWSAlgorithm> parseAlgorithms(final String value) {
@@ -230,6 +250,11 @@ public final class OidcConfiguration
   String uiBaseUrl() {
     String uri = redirectUri.toString();
     return uri.substring(0, uri.length() - CALLBACK_PATH.length()) + "/";
+  }
+
+  /** How long a session may last, however active it is. */
+  Duration sessionLifetime() {
+    return sessionLifetime;
   }
 
   boolean usesHttps() {

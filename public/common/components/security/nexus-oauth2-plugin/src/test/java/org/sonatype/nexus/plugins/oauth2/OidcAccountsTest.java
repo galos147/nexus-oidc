@@ -12,9 +12,15 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
@@ -33,10 +39,13 @@ import org.junit.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -52,6 +61,8 @@ public class OidcAccountsTest
   private final EventManager eventManager = mock(EventManager.class);
 
   private final UserManager localUsers = mock(UserManager.class);
+
+  private final OidcSessions sessions = mock(OidcSessions.class);
 
   private OidcIdentityStore store;
 
@@ -70,7 +81,7 @@ public class OidcAccountsTest
     AnonymousManager anonymousManager = mock(AnonymousManager.class);
     when(anonymousManager.getConfiguration()).thenReturn(anonymous);
 
-    accounts = new OidcAccounts(store, () -> List.of(localUsers), anonymousManager, eventManager);
+    accounts = new OidcAccounts(store, () -> List.of(localUsers), anonymousManager, eventManager, sessions);
   }
 
   @Test
@@ -100,6 +111,7 @@ public class OidcAccountsTest
 
     assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).isEmpty();
     verify(eventManager).post(any(AuthorizationConfigurationChanged.class));
+    verify(sessions).endAllOf(eq("jdoe"), anyString());
   }
 
   @Test
@@ -130,6 +142,98 @@ public class OidcAccountsTest
     when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenReturn(Set.of(local));
 
     assertRefused(identity("sub-1", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+    verify(sessions).endAllOf(eq("jdoe"), anyString());
+  }
+
+  @Test
+  public void aStrangerCannotEndSomeoneElsesSessions() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+
+    assertRefused(identity("sub-2", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+    assertRefused(identity("sub-2", "jdoe"), Reason.NOT_AUTHORIZED);
+
+    verifyNoInteractions(sessions);
+    assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).containsExactly("devs");
+  }
+
+  @Test
+  public void takingOverSomeoneElsesEmailChangesNothingButTheEmail() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "admins"));
+
+    OidcIdentity sameEmail =
+        new OidcIdentity(ISSUER, "sub-2", "mallory", "Jo", "Doe", "jdoe@example.com", Set.of("devs"));
+    assertThat(accounts.admit(sameEmail)).isEqualTo("mallory");
+
+    assertThat(accounts.find("mallory").orElseThrow().getGroupNames()).containsExactly("devs");
+    assertThat(accounts.find("jdoe").orElseThrow().getSubject()).isEqualTo("sub-1");
+    assertThat(accounts.find("jdoe").orElseThrow().getGroupNames()).containsExactly("admins");
+  }
+
+  @Test
+  public void renamingToAnExistingUserDoesNotReachThatUser() throws Exception {
+    accounts.admit(identity("sub-1", "jdoe", "devs"));
+    accounts.admit(identity("sub-2", "boss", "admins"));
+
+    assertThat(accounts.admit(identity("sub-1", "boss", "devs"))).isEqualTo("jdoe");
+    // "admin" exists locally, but this person's Nexus name stays "jdoe"
+    assertThat(accounts.admit(identity("sub-1", "admin", "devs"))).isEqualTo("jdoe");
+
+    assertThat(accounts.find("boss").orElseThrow().getSubject()).isEqualTo("sub-2");
+    assertThat(accounts.find("boss").orElseThrow().getGroupNames()).containsExactly("admins");
+  }
+
+  @Test
+  public void subjectsAreComparedExactly() throws Exception {
+    accounts.admit(identity("sub-a", "jdoe", "admins"));
+
+    assertRefused(identity("SUB-A", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+    assertRefused(identity("sub-a ", "jdoe", "devs"), Reason.USERNAME_COLLISION);
+  }
+
+  @Test
+  public void aFailingUserLookupRefusesInsteadOfAssumingTheNameIsFree() {
+    when(localUsers.searchUsers(any(UserSearchCriteria.class))).thenThrow(new IllegalStateException("unavailable"));
+
+    assertThatExceptionOfType(IllegalStateException.class)
+        .isThrownBy(() -> accounts.admit(identity("sub-1", "jdoe", "devs")));
+
+    assertThat(accounts.find("jdoe")).isEmpty();
+  }
+
+  @Test
+  public void twoPeopleClaimingOneNameAtTheSameMomentGetOneAccount() throws Exception {
+    int people = 8;
+    CyclicBarrier start = new CyclicBarrier(people);
+    AtomicInteger admitted = new AtomicInteger();
+    AtomicInteger refused = new AtomicInteger();
+    ExecutorService executor = Executors.newFixedThreadPool(people);
+    try {
+      List<Future<?>> logins = new ArrayList<>();
+      for (int i = 0; i < people; i++) {
+        OidcIdentity person = identity("sub-" + i, "jdoe", "devs");
+        logins.add(executor.submit(() -> {
+          start.await();
+          try {
+            accounts.admit(person);
+            admitted.incrementAndGet();
+          }
+          catch (OidcLoginException e) {
+            assertThat(e.getReason()).isEqualTo(Reason.USERNAME_COLLISION);
+            refused.incrementAndGet();
+          }
+          return null;
+        }));
+      }
+      for (Future<?> login : logins) {
+        login.get(30, TimeUnit.SECONDS);
+      }
+    }
+    finally {
+      executor.shutdownNow();
+    }
+
+    assertThat(admitted).hasValue(1);
+    assertThat(refused).hasValue(people - 1);
   }
 
   @Test

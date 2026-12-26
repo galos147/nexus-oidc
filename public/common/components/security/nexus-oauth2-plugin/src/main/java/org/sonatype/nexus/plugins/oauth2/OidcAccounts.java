@@ -50,17 +50,21 @@ class OidcAccounts
 
   private final EventManager eventManager;
 
+  private final OidcSessions sessions;
+
   @Autowired
   OidcAccounts(
       final OidcIdentityStore store,
       final Provider<List<UserManager>> userManagers,
       final AnonymousManager anonymousManager,
-      final EventManager eventManager)
+      final EventManager eventManager,
+      final OidcSessions sessions)
   {
     this.store = requireNonNull(store);
     this.userManagers = requireNonNull(userManagers);
     this.anonymousManager = requireNonNull(anonymousManager);
     this.eventManager = requireNonNull(eventManager);
+    this.sessions = requireNonNull(sessions);
   }
 
   /**
@@ -73,8 +77,10 @@ class OidcAccounts
 
     if (identity.groups().isEmpty()) {
       if (existing.isPresent()) {
-        // sessions opened before the groups were withdrawn must lose their permissions too
+        // sessions opened before the groups were withdrawn must lose their permissions too; ending them also drops
+        // roles an administrator assigned to the user directly
         save(existing.get(), identity);
+        sessions.endAllOf(existing.get().getUserId(), "no mapped group left");
       }
       throw new OidcLoginException(Reason.NOT_AUTHORIZED,
           "User " + identity.username() + " belongs to no group that is mapped to a Nexus role");
@@ -82,6 +88,9 @@ class OidcAccounts
 
     String userId = existing.map(OidcIdentityData::getUserId).orElse(identity.username());
     if (isTakenElsewhere(userId)) {
+      if (existing.isPresent()) {
+        sessions.endAllOf(userId, "username now belongs to another source");
+      }
       throw collision(userId, "a user of another source");
     }
 

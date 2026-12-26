@@ -55,6 +55,22 @@ class OidcConfigurationTest
   }
 
   @Test
+  void limitsSessionsToAWorkingDayUnlessToldOtherwise() {
+    assertThat(load().sessionLifetime()).hasHours(8);
+
+    properties.put("nexus.oidc.session-lifetime-minutes", "30");
+    assertThat(load().sessionLifetime()).hasMinutes(30);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "-1", "10081", "1h", "99999999999"})
+  void rejectsAnUnlimitedOrUnreadableSessionLifetime(final String minutes) {
+    properties.put("nexus.oidc.session-lifetime-minutes", minutes);
+
+    assertInvalid("nexus.oidc.session-lifetime-minutes");
+  }
+
+  @Test
   void derivesUiAddressFromTheConfiguredRedirectUri() {
     assertThat(load().uiBaseUrl()).isEqualTo("https://nexus.example.com/ctx/");
   }
