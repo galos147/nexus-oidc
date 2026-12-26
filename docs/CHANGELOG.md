@@ -19,6 +19,7 @@ Based on Nexus Repository 3.98.1-01 (tag `release-3.98.1-01`).
 
 ### Changed
 
+- `axios` 1.22.0 and `dompurify` 3.5.1, which fix known vulnerabilities of the versions in upstream 3.98.1-01.
 - `request.log` and `nexus.log` leave out the parameters of the sign-in callback.
 - The sign-in button names the provider.
 - Actions that ask for a password tell SSO users why they cannot use them.

@@ -8,7 +8,7 @@ the same header as the rest of the source. No upstream notice was removed.
 | Library | Version | Licence |
 |---|---|---|
 | com.nimbusds:oauth2-oidc-sdk | 11.39.1 | Apache 2.0 |
-| com.nimbusds:nimbus-jose-jwt | 10.11 | Apache 2.0 |
+| com.nimbusds:nimbus-jose-jwt | 10.11.1 | Apache 2.0 |
 | com.nimbusds:content-type | 2.3 | Apache 2.0 |
 | com.nimbusds:lang-tag | 1.7 | Apache 2.0 |
 | com.github.stephenc.jcip:jcip-annotations | 1.0-1 | Apache 2.0 |

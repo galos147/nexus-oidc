@@ -120,7 +120,7 @@ and password dialogs of the UI aware of SSO users. The list is in [ARCHITECTURE.
 | Unit tests of the new module | 282 of 282 |
 | Security, default role, logging and UI shell modules of Nexus | 1049 of 1049 |
 | Classic UI | 2142 passed, 0 failed, 3 skipped by upstream |
-| Shared UI | 14 357 passed, 9 failed, 1 skipped by upstream |
+| Shared UI | 14 604 passed, 9 failed, 2 skipped by upstream |
 
 The 9 failures are in one upstream page this project does not touch, and occur in the original source too. Local sign-in
 with an unreachable provider was checked by script, not by an automated test. Details: [TEST_REPORT.md](TEST_REPORT.md).

@@ -29,7 +29,7 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | TOKEN-001 | Download tokens | Completed | `OidcTokensTest`, `DownloadToken.test.jsx`; `aTokenDownloadsAndDoesNothingElse`, `aReplacedOrRevokedTokenStopsWorking` end to end |
 | TEST-001 | Unit tests | Completed | 282 in the OIDC module |
 | TEST-002 | Security tests | Completed | Every threat in SECURITY.md names a test, and each of them passes |
-| TEST-003 | UI tests | Completed | 26 new tests, 2142 in the classic UI, 14 357 in the shared UI |
+| TEST-003 | UI tests | Completed | 26 new tests, 2142 in the classic UI, 14 604 in the shared UI |
 | TEST-004 | End to end with Keycloak | Completed | 32 of 32 pass on the final build; [TEST_REPORT.md](TEST_REPORT.md) |
 | TEST-005 | Regression | Completed | No failure caused by this fork; 9 upstream UI tests fail as they do without it; [TEST_REPORT.md](TEST_REPORT.md) |
 | DOC-001 | User and administrator guide | Completed | [Guide](../public/common/components/security/nexus-oauth2-plugin/README.md), [INSTALLATION.md](INSTALLATION.md) |
