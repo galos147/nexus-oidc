@@ -35,6 +35,14 @@
       <version>${nimbus.oauth2.version}</version>
     </dependency>
     <dependency>
+      <groupId>jakarta.ws.rs</groupId>
+      <artifactId>jakarta.ws.rs-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.sonatype.nexus.common.components</groupId>
+      <artifactId>nexus-audit</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.sonatype.nexus.common.components</groupId>
       <artifactId>nexus-datastore-mybatis</artifactId>
     </dependency>
@@ -45,6 +53,10 @@
     <dependency>
       <groupId>org.sonatype.nexus.common.components</groupId>
       <artifactId>nexus-rapture</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.sonatype.nexus.common.components</groupId>
+      <artifactId>nexus-rest</artifactId>
     </dependency>
     <dependency>
       <groupId>org.sonatype.nexus.common.components</groupId>
@@ -74,6 +86,12 @@
     <dependency>
       <groupId>org.sonatype.nexus.common.components</groupId>
       <artifactId>nexus-default-role-plugin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- implements the JAX-RS API for tests that build responses -->
+    <dependency>
+      <groupId>org.jboss.resteasy</groupId>
+      <artifactId>resteasy-core</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

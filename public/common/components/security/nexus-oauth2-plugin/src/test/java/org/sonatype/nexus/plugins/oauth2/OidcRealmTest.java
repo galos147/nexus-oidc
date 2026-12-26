@@ -53,6 +53,8 @@ class OidcRealmTest
 {
   private final OidcIdentityStore store = mock(OidcIdentityStore.class);
 
+  private final OidcEventStore events = mock(OidcEventStore.class);
+
   private final SecurityConfigurationManager securityConfiguration = mock(SecurityConfigurationManager.class);
 
   private OidcIdentityData account;
@@ -88,7 +90,7 @@ class OidcRealmTest
     realm = new OidcRealm(roles, store,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
     realm.setRolePermissionResolver(role -> List.of(new WildcardPermission("role:" + role)));
-    userManager = new OidcUserManager(settings, roles, store, securityConfiguration, mock(EventManager.class));
+    userManager = new OidcUserManager(settings, roles, store, events, securityConfiguration, mock(EventManager.class));
   }
 
   @Test
@@ -202,6 +204,8 @@ class OidcRealmTest
 
     verify(store).delete("jdoe");
     verify(securityConfiguration).deleteUserRoleMapping("jdoe", "OAuth2");
+    // nor may the next person see what this one did
+    verify(events).deleteAll("jdoe");
   }
 
   @Test

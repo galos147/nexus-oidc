@@ -49,6 +49,8 @@ class OidcUserManager
 
   private final OidcIdentityStore store;
 
+  private final OidcEventStore events;
+
   private final SecurityConfigurationManager securityConfiguration;
 
   @Autowired
@@ -56,6 +58,7 @@ class OidcUserManager
       final OidcSettings settings,
       final OidcRoles roles,
       final OidcIdentityStore store,
+      final OidcEventStore events,
       final SecurityConfigurationManager securityConfiguration,
       final EventManager eventManager)
   {
@@ -63,6 +66,7 @@ class OidcUserManager
     this.settings = requireNonNull(settings);
     this.roles = requireNonNull(roles);
     this.store = requireNonNull(store);
+    this.events = requireNonNull(events);
     this.securityConfiguration = requireNonNull(securityConfiguration);
   }
 
@@ -121,6 +125,7 @@ class OidcUserManager
       log.trace("No role mapping for {}", userId, e);
     }
     store.delete(userId);
+    events.deleteAll(userId);
     return user;
   }
 

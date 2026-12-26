@@ -13,11 +13,22 @@
 package org.sonatype.nexus.plugins.oauth2;
 
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.sonatype.nexus.security.config.CRole;
+import org.sonatype.nexus.security.config.CUser;
+import org.sonatype.nexus.security.config.CUserRoleMapping;
 import org.sonatype.nexus.security.config.SecurityConfigurationManager;
+import org.sonatype.nexus.security.user.UserManager;
 
+import org.apache.shiro.authz.Permission;
+import org.apache.shiro.authz.permission.RolePermissionResolver;
+import org.apache.shiro.authz.permission.WildcardPermission;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -32,14 +43,30 @@ import static java.util.Objects.requireNonNull;
 @ConditionalOnOidcAvailable
 class OidcRoles
 {
+  private static final Permission EVERYTHING = new WildcardPermission("nexus:*");
+
+  /** Whoever holds one of these can obtain any other permission. */
+  private static final List<Permission> PRIVILEGED = Stream.of("nexus:users:update", "nexus:users:create",
+      "nexus:roles:update", "nexus:roles:create", "nexus:privileges:update", "nexus:settings:update",
+      "nexus:ldap:update", "nexus:script:add")
+      .<Permission>map(WildcardPermission::new)
+      .toList();
+
   private final OidcSettings settings;
 
   private final SecurityConfigurationManager securityConfiguration;
 
+  private final RolePermissionResolver permissionResolver;
+
   @Autowired
-  OidcRoles(final OidcSettings settings, final SecurityConfigurationManager securityConfiguration) {
+  OidcRoles(
+      final OidcSettings settings,
+      final SecurityConfigurationManager securityConfiguration,
+      final RolePermissionResolver permissionResolver)
+  {
     this.settings = requireNonNull(settings);
     this.securityConfiguration = requireNonNull(securityConfiguration);
+    this.permissionResolver = requireNonNull(permissionResolver);
   }
 
   /** Empty for a disabled account, one of an earlier provider, and for everybody while OIDC is switched off. */
@@ -56,6 +83,47 @@ class OidcRoles
 
   boolean maySignIn(final OidcIdentityData account) {
     return !of(account).isEmpty();
+  }
+
+  /** Roles that an administrator assigned to accounts directly, by user ID. */
+  Map<String, Set<String>> assigned() {
+    return securityConfiguration.listUserRoleMappings()
+        .stream()
+        .filter(mapping -> OidcUserManager.SOURCE.equals(mapping.getSource()))
+        .collect(Collectors.toMap(CUserRoleMapping::getUserId, CUserRoleMapping::getRoles, (one, other) -> one));
+  }
+
+  Set<String> permissionsOf(final Set<String> roleIds) {
+    Set<String> permissions = new TreeSet<>();
+    existing(roleIds).forEach(role -> permissionResolver.resolvePermissionsInRole(role)
+        .forEach(permission -> permissions.add(permission.toString())));
+    return permissions;
+  }
+
+  /** Whether the role makes its holder an administrator, or lets them become one. */
+  boolean isPrivileged(final String roleId) {
+    return isAdministrator(roleId) || PRIVILEGED.stream().anyMatch(permission -> grants(roleId, permission));
+  }
+
+  boolean hasLocalAdministrator() {
+    Set<String> active = securityConfiguration.listUsers()
+        .stream()
+        .filter(user -> CUser.STATUS_ACTIVE.equals(user.getStatus()))
+        .map(CUser::getId)
+        .collect(Collectors.toSet());
+    return securityConfiguration.listUserRoleMappings()
+        .stream()
+        .filter(mapping -> UserManager.DEFAULT_SOURCE.equals(mapping.getSource()))
+        .filter(mapping -> active.contains(mapping.getUserId()))
+        .anyMatch(mapping -> mapping.getRoles().stream().anyMatch(this::isAdministrator));
+  }
+
+  private boolean isAdministrator(final String roleId) {
+    return grants(roleId, EVERYTHING);
+  }
+
+  private boolean grants(final String roleId, final Permission permission) {
+    return permissionResolver.resolvePermissionsInRole(roleId).stream().anyMatch(held -> held.implies(permission));
   }
 
   /** The given role IDs without those that Nexus does not know. */

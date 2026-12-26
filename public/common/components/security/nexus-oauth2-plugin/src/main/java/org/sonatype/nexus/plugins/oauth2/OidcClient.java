@@ -17,6 +17,7 @@ import java.net.URI;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,10 +28,14 @@ import java.util.regex.Pattern;
 
 import javax.annotation.Nullable;
 
+import org.sonatype.nexus.plugins.oauth2.OidcDiagnostics.Check;
 import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.KeySourceException;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.KeyType;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.BadJOSEException;
@@ -72,6 +77,8 @@ import static java.util.Objects.requireNonNull;
 class OidcClient
 {
   private static final int CLOCK_SKEW_SECONDS = 60;
+
+  private static final String OTHER_ISSUER = "Discovery document names a different issuer";
 
   private static final Duration METADATA_LIFETIME = Duration.ofHours(1);
 
@@ -267,7 +274,7 @@ class OidcClient
       response.ensureStatusCode(HTTPResponse.SC_OK);
       metadata = OIDCProviderMetadata.parse(response.getBodyAsJSONObject());
       if (!issuer.equals(metadata.getIssuer())) {
-        throw new OidcLoginException(Reason.PROVIDER_UNAVAILABLE, "Discovery document names a different issuer");
+        throw new OidcLoginException(Reason.PROVIDER_UNAVAILABLE, OTHER_ISSUER);
       }
       requireSecure("authorization_endpoint", metadata.getAuthorizationEndpointURI());
       requireSecure("token_endpoint", metadata.getTokenEndpointURI());
@@ -290,6 +297,40 @@ class OidcClient
         new JWSVerificationKeySelector<>(config.allowedAlgorithms(), keySource), null);
     validator.setMaxClockSkew(CLOCK_SKEW_SECONDS);
     return new Provider(metadata, validator, System.nanoTime());
+  }
+
+  /** Tries out everything that does not take a user, in the order of a login. Sends no secret. */
+  List<Check> check() {
+    List<Check> checks = new ArrayList<>();
+    Provider current;
+    try {
+      current = discover();
+    }
+    catch (OidcLoginException e) {
+      boolean otherIssuer = OTHER_ISSUER.equals(e.getMessage());
+      checks.add(new Check("discovery", otherIssuer, otherIssuer ? "Discovery document found" : e.getMessage()));
+      if (otherIssuer) {
+        checks.add(new Check("issuer", false, OTHER_ISSUER + "; copy the issuer exactly as the provider writes it"));
+      }
+      return checks;
+    }
+    checks.add(new Check("discovery", true, "Discovery document found"));
+    checks.add(new Check("issuer", true, "The provider confirms the issuer"));
+    try {
+      long usable = JWKSet.parse(fetch(current.metadata().getJWKSetURI().toURL()).getContent())
+          .getKeys()
+          .stream()
+          .filter(key -> !KeyUse.ENCRYPTION.equals(key.getKeyUse()))
+          .filter(key -> config.allowedAlgorithms().stream().map(KeyType::forAlgorithm).anyMatch(
+              key.getKeyType()::equals))
+          .count();
+      checks.add(new Check("keys", usable > 0, usable > 0 ? "Usable signing keys: " + usable
+          : "The provider publishes no signing key for the allowed algorithms"));
+    }
+    catch (IOException | java.text.ParseException e) {
+      checks.add(new Check("keys", false, "Could not read the provider's signing keys: " + e.getMessage()));
+    }
+    return checks;
   }
 
   private Resource fetch(final URL url) throws IOException {

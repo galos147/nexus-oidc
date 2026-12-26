@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 
 import org.sonatype.nexus.common.event.EventManager;
-import org.sonatype.nexus.httpclient.HttpClientManager;
 import org.sonatype.nexus.plugins.oauth2.OidcLoginException.Reason;
 import org.sonatype.nexus.security.authc.LoginEvent;
 import org.sonatype.nexus.security.realm.RealmManager;
@@ -59,10 +58,6 @@ class OidcServlet
 
   private static final String COOKIE_NAME = "NXOIDC";
 
-  private static final int CONNECT_TIMEOUT_MILLIS = 5_000;
-
-  private static final int READ_TIMEOUT_MILLIS = 10_000;
-
   /** A fragment of the UI made of plain URL characters; anything else could lead somewhere else. */
   private static final Pattern UI_FRAGMENT = Pattern.compile("#[A-Za-z0-9/:;,.?=&%_~!@+*()$-]{0,2000}");
 
@@ -76,13 +71,17 @@ class OidcServlet
 
   private final transient OidcSettings settings;
 
-  private final transient HttpClientManager httpClientManager;
+  private final transient OidcClientFactory clientFactory;
 
   private final transient OidcAccounts accounts;
 
   private final transient RealmManager realmManager;
 
   private final transient EventManager eventManager;
+
+  private final transient OidcDiagnostics diagnostics;
+
+  private final transient OidcAudit audit;
 
   private final transient PendingLoginStore pendingLogins = new PendingLoginStore(System::nanoTime);
 
@@ -94,16 +93,20 @@ class OidcServlet
   @Autowired
   OidcServlet(
       final OidcSettings settings,
-      final HttpClientManager httpClientManager,
+      final OidcClientFactory clientFactory,
       final OidcAccounts accounts,
       final RealmManager realmManager,
-      final EventManager eventManager)
+      final EventManager eventManager,
+      final OidcDiagnostics diagnostics,
+      final OidcAudit audit)
   {
     this.settings = requireNonNull(settings);
-    this.httpClientManager = requireNonNull(httpClientManager);
+    this.clientFactory = requireNonNull(clientFactory);
     this.accounts = requireNonNull(accounts);
     this.realmManager = requireNonNull(realmManager);
     this.eventManager = requireNonNull(eventManager);
+    this.diagnostics = requireNonNull(diagnostics);
+    this.audit = requireNonNull(audit);
   }
 
   @Override
@@ -165,8 +168,18 @@ class OidcServlet
         .stream()
         .collect(Collectors.toMap(Map.Entry::getKey, entry -> Arrays.asList(entry.getValue())));
     OidcIdentity identity = client(config).redeem(parameters, login);
-    String userId = accounts.admit(identity);
-    openSession(new OidcAuthenticationToken(identity.issuer(), identity.subject(), userId));
+    String userId;
+    try {
+      userId = accounts.admit(identity);
+      openSession(new OidcAuthenticationToken(identity.issuer(), identity.subject(), userId));
+    }
+    catch (OidcLoginException e) {
+      accounts.find(identity.issuer(), identity.subject())
+          .ifPresent(account -> audit.user("login refused", account.getUserId(), Map.of("reason", e.getReason())));
+      throw e;
+    }
+    diagnostics.succeeded(userId);
+    audit.user("login", userId, Map.of());
 
     log.info("Created session for OIDC user: {}", userId);
     eventManager.post(new LoginEvent(userId, OidcRealm.NAME));
@@ -199,13 +212,7 @@ class OidcServlet
   private synchronized OidcClient client(final OidcConfiguration config) {
     if (client == null || clientConfiguration != config) {
       clientConfiguration = config;
-      client = new OidcClient(config, new ApacheHttpSender(httpClientManager.create(plan -> {
-        plan.getClient().setConnectionManager(UnloggedConnections.newManager(READ_TIMEOUT_MILLIS));
-        plan.getRequest()
-            .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
-            .setConnectionRequestTimeout(CONNECT_TIMEOUT_MILLIS)
-            .setSocketTimeout(READ_TIMEOUT_MILLIS);
-      })));
+      client = clientFactory.create(config);
     }
     return client;
   }
@@ -252,10 +259,11 @@ class OidcServlet
     }
   }
 
-  private static void refuse(final HttpServletResponse response, final OidcLoginException e) throws IOException {
+  private void refuse(final HttpServletResponse response, final OidcLoginException e) throws IOException {
     String reference = UUID.randomUUID().toString();
-    log.warn("OIDC login refused, reference {}, {}: {}", reference, e.getReason(),
-        String.valueOf(e.getMessage()).replaceAll("\\p{Cntrl}", " "));
+    String message = String.valueOf(e.getMessage()).replaceAll("\\p{Cntrl}", " ");
+    log.warn("OIDC login refused, reference {}, {}: {}", reference, e.getReason(), message);
+    diagnostics.failed(reference, e.getReason(), message);
     log.debug("OIDC login refused, reference {}", reference, e);
     response.setStatus(e.getReason().status());
     response.setContentType("text/html;charset=UTF-8");

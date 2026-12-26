@@ -50,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -66,6 +67,10 @@ class OidcServletTest
   private final RealmManager realmManager = mock(RealmManager.class);
 
   private final EventManager eventManager = mock(EventManager.class);
+
+  private final OidcDiagnostics diagnostics = mock(OidcDiagnostics.class);
+
+  private final OidcAudit audit = mock(OidcAudit.class);
 
   private final Subject subject = mock(Subject.class);
 
@@ -129,6 +134,22 @@ class OidcServletTest
     assertThat(token.getValue().getPrincipal()).isEqualTo("jdoe");
     verify(eventManager).post(any(LoginEvent.class));
     assertThat(callback.cookie().getMaxAge()).isZero();
+  }
+
+  @Test
+  void loginsAreRecordedForTheAdministrator() throws Exception {
+    signIn();
+    verify(diagnostics).succeeded("jdoe");
+    verify(audit).user("login", "jdoe", Map.of());
+
+    OidcIdentityData account = new OidcIdentityData();
+    account.setUserId("jdoe");
+    when(accounts.find(provider.issuer(), "subject-1")).thenReturn(Optional.of(account));
+    doThrow(new OidcLoginException(Reason.ACCOUNT_DISABLED, "disabled")).when(accounts).admit(any());
+    signIn();
+
+    verify(audit).user("login refused", "jdoe", Map.of("reason", Reason.ACCOUNT_DISABLED));
+    verify(diagnostics).failed(anyString(), eq(Reason.ACCOUNT_DISABLED), eq("disabled"));
   }
 
   @Test
@@ -341,8 +362,8 @@ class OidcServletTest
       call.<HttpClientPlan.Customizer>getArgument(0).customize(plan);
       return plan.getClient().setDefaultRequestConfig(plan.getRequest().build()).build();
     });
-    return new OidcServlet(settings, httpClientManager, accounts, realmManager,
-        eventManager);
+    return new OidcServlet(settings, new OidcClientFactory(httpClientManager), accounts, realmManager, eventManager,
+        diagnostics, audit);
   }
 
   private Exchange signIn() throws Exception {

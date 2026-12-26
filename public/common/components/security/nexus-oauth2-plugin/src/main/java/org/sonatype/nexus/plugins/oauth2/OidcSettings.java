@@ -147,6 +147,14 @@ class OidcSettings
     replace(current, data, newSecret);
   }
 
+  /**
+   * What these settings would amount to, for trying them out. The secret is left out on purpose: they may name a
+   * server that must not see it.
+   */
+  static OidcConfiguration candidate(final OidcSettingsData data) {
+    return toConfiguration(data, "not sent");
+  }
+
   /** Maps a provider group to roles, replacing its earlier mapping; without roles the mapping is removed. */
   synchronized void mapGroup(final String group, final List<String> roles) {
     State current = state();

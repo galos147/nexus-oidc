@@ -13,10 +13,10 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | CONF-001 | Stored settings, changed at runtime | Completed | `OidcSettingsTest` (12), `OidcConfigurationTest` (39) |
 | CONF-002 | Refuse unsupported deployment modes | Completed | `OidcAvailabilityTest` (3) |
 | USER-001 | Account lifecycle | Completed | `OidcAccountsTest` (24), `OidcRealmTest`; end-to-end cases follow with API-001 |
-| ROLE-001 | Group mappings and direct roles | In Progress | Group side done (`OidcRoles`); direct roles follow in API-001 |
-| SESSION-001 | Revoke on demand and on change | In Progress | `OidcSessionsTest` (9); on demand follows in API-001 |
-| API-001 | Administration REST API | In Progress | |
-| DIAG-001 | Diagnostics and connection test | In Progress | |
+| ROLE-001 | Group mappings and direct roles | Completed | `OidcAdministrationTest`, `OidcEffectivePermissionsTest` |
+| SESSION-001 | Revoke on demand and on change | Completed | `OidcSessionsTest` (9), `OidcAdministrationTest` |
+| API-001 | Administration REST API | Completed | `OidcAdministrationTest` (18), `SsoAdministrationResourceTest` (9); 401/403 end to end in TEST-004 |
+| DIAG-001 | Diagnostics and connection test | Completed | `OidcDiagnosticsTest` (6) |
 | UI-001 | Single Sign-On section | Pending | |
 | UI-002 | Settings page | Pending | |
 | UI-003 | User list | Pending | |
@@ -26,7 +26,7 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | AUTH-001 | Login page and error messages | Pending | |
 | AUTH-002 | Logout | Pending | |
 | AUTH-003 | Actions that ask for the password | Pending | |
-| TOKEN-001 | Download tokens | Pending | |
+| TOKEN-001 | Download tokens | In Progress | |
 | TEST-001 | Unit tests | In Progress | 147 in the OIDC module |
 | TEST-002 | Security tests | In Progress | |
 | TEST-003 | UI tests | Pending | |

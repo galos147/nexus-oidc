@@ -13,6 +13,7 @@
 package org.sonatype.nexus.plugins.oauth2;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -21,6 +22,9 @@ import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.crypto.secrets.SecretsService;
 import org.sonatype.nexus.security.config.CRole;
 import org.sonatype.nexus.security.config.SecurityConfigurationManager;
+
+import org.apache.shiro.authz.permission.RolePermissionResolver;
+import org.apache.shiro.authz.permission.WildcardPermission;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -31,6 +35,13 @@ import static org.mockito.Mockito.when;
  */
 class TestSettings
 {
+  /** Makes nx-admin an administrator, user-manager able to become one, and every other role harmless. */
+  static final RolePermissionResolver ADMIN_ROLES = role -> switch (role) {
+    case "nx-admin" -> List.of(new WildcardPermission("nexus:*"));
+    case "user-manager" -> List.of(new WildcardPermission("nexus:users:*"));
+    default -> List.of(new WildcardPermission("nexus:repository-view:*:*:" + role));
+  };
+
   private TestSettings() {
     // static helpers only
   }
@@ -54,7 +65,7 @@ class TestSettings
           return role;
         })
         .toList());
-    return new OidcRoles(settings, configuration);
+    return new OidcRoles(settings, configuration, ADMIN_ROLES);
   }
 
   static OidcRoles roles(final String groupRoleMapping) {

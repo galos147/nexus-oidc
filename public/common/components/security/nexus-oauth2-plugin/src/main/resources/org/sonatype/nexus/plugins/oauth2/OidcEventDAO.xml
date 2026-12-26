@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+
+    Sonatype Nexus (TM) Open Source Version
+    Copyright (c) 2008-present Sonatype, Inc.
+    All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+
+    This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+    which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+
+    Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+    of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+    Eclipse Foundation. All other trademarks are the property of their respective owners.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.sonatype.nexus.plugins.oauth2.OidcEventDAO">
+
+  <insert id="createSchema">
+    CREATE TABLE IF NOT EXISTS oidc_event (
+      user_id   VARCHAR(200) NOT NULL,
+      occurred  TIMESTAMP WITH TIME ZONE NOT NULL,
+      type      VARCHAR(50) NOT NULL,
+      initiator VARCHAR(300) NULL,
+      detail    VARCHAR(500) NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_oidc_event_user_id_occurred ON oidc_event (user_id, occurred);
+  </insert>
+
+  <select id="browse" resultType="OidcEventData">
+    SELECT * FROM oidc_event WHERE user_id = #{userId} ORDER BY occurred DESC LIMIT #{limit};
+  </select>
+
+  <insert id="create" parameterType="OidcEventData">
+    INSERT INTO oidc_event (user_id, occurred, type, initiator, detail)
+        VALUES (#{userId}, #{occurred}, #{type}, #{initiator}, #{detail});
+  </insert>
+
+  <delete id="deleteAllButLatest">
+    DELETE FROM oidc_event WHERE user_id = #{userId} AND occurred &lt; (
+      SELECT MIN(occurred) FROM (
+        SELECT occurred FROM oidc_event WHERE user_id = #{userId} ORDER BY occurred DESC LIMIT #{limit}
+      ) latest
+    );
+  </delete>
+
+  <delete id="deleteAll">
+    DELETE FROM oidc_event WHERE user_id = #{userId};
+  </delete>
+
+</mapper>

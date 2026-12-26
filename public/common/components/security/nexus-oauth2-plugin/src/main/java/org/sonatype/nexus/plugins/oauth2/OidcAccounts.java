@@ -29,6 +29,7 @@ import org.sonatype.nexus.security.user.UserManager;
 import org.sonatype.nexus.security.user.UserSearchCriteria;
 
 import jakarta.inject.Provider;
+import com.google.common.collect.ImmutableList;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -115,6 +116,14 @@ class OidcAccounts
       create(account);
     }
     return userId;
+  }
+
+  Optional<OidcIdentityData> find(final String issuer, final String subject) {
+    return store.read(issuer, subject);
+  }
+
+  List<OidcIdentityData> all() {
+    return ImmutableList.copyOf(store.browse());
   }
 
   /**
