@@ -38,34 +38,48 @@ public final class OidcConfiguration
 {
   static final String PREFIX = "nexus.oidc.";
 
+  static final String ENABLED = PREFIX + "enabled";
+
   static final String CALLBACK_PATH = "/oidc/callback";
 
   /** Environment variable holding the client secret. */
   static final String CLIENT_SECRET_ENV = "NEXUS_OIDC_CLIENT_SECRET";
 
-  private static final String ISSUER = PREFIX + "issuer";
+  static final String ISSUER = PREFIX + "issuer";
 
-  private static final String CLIENT_ID = PREFIX + "client-id";
+  static final String CLIENT_ID = PREFIX + "client-id";
 
   private static final String CLIENT_SECRET = PREFIX + "client-secret";
 
-  private static final String CLIENT_SECRET_FILE = PREFIX + "client-secret-file";
+  static final String CLIENT_SECRET_FILE = PREFIX + "client-secret-file";
 
-  private static final String REDIRECT_URI = PREFIX + "redirect-uri";
+  static final String REDIRECT_URI = PREFIX + "redirect-uri";
 
-  private static final String SCOPES = PREFIX + "scopes";
+  static final String SCOPES = PREFIX + "scopes";
 
-  private static final String USERNAME_CLAIM = PREFIX + "username-claim";
+  static final String USERNAME_CLAIM = PREFIX + "username-claim";
 
-  private static final String GROUPS_CLAIM = PREFIX + "groups-claim";
+  static final String GROUPS_CLAIM = PREFIX + "groups-claim";
 
-  private static final String ALGORITHMS = PREFIX + "allowed-algorithms";
+  static final String EMAIL_CLAIM = PREFIX + "email-claim";
 
-  private static final String GROUP_ROLES = PREFIX + "group-role-mapping";
+  static final String PROVIDER_NAME = PREFIX + "provider-name";
 
-  private static final String SESSION_LIFETIME = PREFIX + "session-lifetime-minutes";
+  static final String PROVIDER_LOGOUT = PREFIX + "provider-logout";
+
+  static final String TOKEN_LIFETIME = PREFIX + "token-lifetime-days";
+
+  static final String ALGORITHMS = PREFIX + "allowed-algorithms";
+
+  static final String GROUP_ROLES = PREFIX + "group-role-mapping";
+
+  static final String SESSION_LIFETIME = PREFIX + "session-lifetime-minutes";
 
   private static final int MAXIMUM_SESSION_MINUTES = 7 * 24 * 60;
+
+  private static final int MAXIMUM_TOKEN_DAYS = 365;
+
+  private static final int MAXIMUM_NAME_LENGTH = 60;
 
   private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
 
@@ -89,7 +103,15 @@ public final class OidcConfiguration
 
   private final Duration sessionLifetime;
 
-  private OidcConfiguration(final UnaryOperator<String> properties) {
+  private final Duration tokenLifetime;
+
+  private final String providerName;
+
+  private final String emailClaim;
+
+  private final boolean providerLogout;
+
+  private OidcConfiguration(final UnaryOperator<String> properties, final Map<String, Set<String>> groupRoles) {
     this.issuer = secureUri(ISSUER, required(properties, ISSUER)).toString();
     this.clientId = required(properties, CLIENT_ID);
     this.clientSecret = readSecret(properties);
@@ -104,12 +126,29 @@ public final class OidcConfiguration
     this.usernameClaim = optional(properties, USERNAME_CLAIM, "preferred_username");
     this.groupsClaim = optional(properties, GROUPS_CLAIM, "groups");
     this.allowedAlgorithms = parseAlgorithms(optional(properties, ALGORITHMS, "RS256"));
-    this.groupRoles = parseGroupRoles(required(properties, GROUP_ROLES));
-    this.sessionLifetime = parseLifetime(optional(properties, SESSION_LIFETIME, "480"));
+    this.groupRoles = groupRoles;
+    this.sessionLifetime =
+        Duration.ofMinutes(number(SESSION_LIFETIME, optional(properties, SESSION_LIFETIME, "480"), 1,
+            MAXIMUM_SESSION_MINUTES));
+    this.tokenLifetime =
+        Duration.ofDays(number(TOKEN_LIFETIME, optional(properties, TOKEN_LIFETIME, "90"), 0, MAXIMUM_TOKEN_DAYS));
+    this.emailClaim = optional(properties, EMAIL_CLAIM, "email");
+    this.providerName = optional(properties, PROVIDER_NAME, "Single Sign-On");
+    if (providerName.length() > MAXIMUM_NAME_LENGTH) {
+      throw invalid(PROVIDER_NAME, "must not be longer than " + MAXIMUM_NAME_LENGTH + " characters");
+    }
+    this.providerLogout = Boolean.parseBoolean(optional(properties, PROVIDER_LOGOUT, "false"));
   }
 
   static OidcConfiguration load(final UnaryOperator<String> properties) {
-    return new OidcConfiguration(properties);
+    return load(properties, parseGroupRoles(optional(properties, GROUP_ROLES, "")));
+  }
+
+  static OidcConfiguration load(
+      final UnaryOperator<String> properties,
+      final Map<String, Set<String>> groupRoles)
+  {
+    return new OidcConfiguration(properties, groupRoles);
   }
 
   /**
@@ -134,7 +173,7 @@ public final class OidcConfiguration
     return uri;
   }
 
-  private static String readSecret(final UnaryOperator<String> properties) {
+  static String readSecret(final UnaryOperator<String> properties) {
     if (!isBlank(properties.apply(CLIENT_SECRET))) {
       throw invalid(CLIENT_SECRET, "is not supported; use " + CLIENT_SECRET_FILE + " or " + CLIENT_SECRET_ENV);
     }
@@ -154,16 +193,16 @@ public final class OidcConfiguration
     }
   }
 
-  private static Duration parseLifetime(final String value) {
+  private static int number(final String name, final String value, final int minimum, final int maximum) {
     try {
-      int minutes = Integer.parseInt(value);
-      if (minutes >= 1 && minutes <= MAXIMUM_SESSION_MINUTES) {
-        return Duration.ofMinutes(minutes);
+      int number = Integer.parseInt(value);
+      if (number >= minimum && number <= maximum) {
+        return number;
       }
     }
     catch (NumberFormatException e) { // NOSONAR reported below
     }
-    throw invalid(SESSION_LIFETIME, "must be a number from 1 to " + MAXIMUM_SESSION_MINUTES);
+    throw invalid(name, "must be a number from " + minimum + " to " + maximum);
   }
 
   private static Set<JWSAlgorithm> parseAlgorithms(final String value) {
@@ -181,8 +220,11 @@ public final class OidcConfiguration
   /**
    * Format: {@code group=role[,role...][;group=role...]}. The last '=' separates, so group names may contain '='.
    */
-  private static Map<String, Set<String>> parseGroupRoles(final String value) {
+  static Map<String, Set<String>> parseGroupRoles(final String value) {
     Map<String, Set<String>> result = new LinkedHashMap<>();
+    if (value.isEmpty()) {
+      return result;
+    }
     for (String entry : value.split(";", -1)) {
       int separator = entry.lastIndexOf('=');
       String group = separator < 0 ? "" : entry.substring(0, separator).trim();
@@ -210,7 +252,7 @@ public final class OidcConfiguration
   private static String required(final UnaryOperator<String> properties, final String name) {
     String value = properties.apply(name);
     if (isBlank(value)) {
-      throw invalid(name, "is required");
+      throw new InvalidSettingException(name, "is required", true);
     }
     return value.trim();
   }
@@ -224,8 +266,8 @@ public final class OidcConfiguration
     return value == null || value.isBlank();
   }
 
-  private static IllegalArgumentException invalid(final String name, final String problem) {
-    return new IllegalArgumentException(name + " " + problem);
+  private static InvalidSettingException invalid(final String name, final String problem) {
+    return new InvalidSettingException(name, problem, false);
   }
 
   String issuer() {
@@ -255,6 +297,25 @@ public final class OidcConfiguration
   /** How long a session may last, however active it is. */
   Duration sessionLifetime() {
     return sessionLifetime;
+  }
+
+  /** How long a download token works; zero when users may not have any. */
+  Duration tokenLifetime() {
+    return tokenLifetime;
+  }
+
+  /** What the login page calls the provider. */
+  String providerName() {
+    return providerName;
+  }
+
+  String emailClaim() {
+    return emailClaim;
+  }
+
+  /** Whether signing out of Nexus also signs out at the provider. */
+  boolean providerLogout() {
+    return providerLogout;
   }
 
   boolean usesHttps() {

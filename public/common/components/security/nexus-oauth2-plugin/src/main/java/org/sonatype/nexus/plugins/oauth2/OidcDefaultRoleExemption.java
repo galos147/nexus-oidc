@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * user must not reach them. An administrator who wants them to have it can map a group to it.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcDefaultRoleExemption
     implements DefaultRoleExemption
 {

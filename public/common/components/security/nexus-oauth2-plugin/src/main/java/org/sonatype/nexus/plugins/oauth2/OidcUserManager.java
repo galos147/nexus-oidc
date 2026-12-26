@@ -35,7 +35,7 @@ import static java.util.Objects.requireNonNull;
  * Presents OIDC accounts as Nexus users. They are maintained by logging in; an administrator can only delete them.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 @Qualifier(OidcUserManager.SOURCE)
 class OidcUserManager
     extends AbstractReadOnlyUserManager

@@ -98,8 +98,7 @@ class OidcConfigurationTest
 
   @ParameterizedTest
   @ValueSource(strings = {
-      "nexus.oidc.issuer", "nexus.oidc.client-id", "NEXUS_OIDC_CLIENT_SECRET", "nexus.oidc.redirect-uri",
-      "nexus.oidc.group-role-mapping"})
+      "nexus.oidc.issuer", "nexus.oidc.client-id", "NEXUS_OIDC_CLIENT_SECRET", "nexus.oidc.redirect-uri"})
   void requiresEverySecurityRelevantSetting(final String property) {
     properties.remove(property);
 
@@ -143,6 +142,26 @@ class OidcConfigurationTest
     properties.put("nexus.oidc.group-role-mapping", mapping);
 
     assertInvalid("nexus.oidc.group-role-mapping");
+  }
+
+  @Test
+  void withoutMappingsNoGroupHasAnyRole() {
+    properties.remove("nexus.oidc.group-role-mapping");
+
+    assertThat(load().groupRoles()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+      "nexus.oidc.redirect-uri, redirectUri", "nexus.oidc.issuer, issuer", "NEXUS_OIDC_CLIENT_SECRET, clientSecret"})
+  void problemsNameTheFieldOfTheUserInterface(final String property, final String field) {
+    properties.remove(property);
+
+    assertThatThrownBy(this::load).isInstanceOfSatisfying(InvalidSettingException.class, e -> {
+      assertThat(e.field()).isEqualTo(field);
+      assertThat(e.problem()).isEqualTo("is required");
+      assertThat(e.isMissing()).isTrue();
+    });
   }
 
   @Test

@@ -289,14 +289,14 @@ class OidcServletTest
 
   @Test
   void theLoginButtonAppearsOnlyWhenLoginCanWork() {
-    OidcStateContributor state = new OidcStateContributor(new OidcSettings(configuration::get), realmManager);
+    OidcStateContributor state = new OidcStateContributor(TestSettings.of(configuration::get), realmManager);
     assertThat(state.getState()).containsEntry("oauth2Enabled", true);
 
     when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(false);
     assertThat(state.getState()).containsEntry("oauth2Enabled", false);
 
     when(realmManager.isRealmEnabled(OidcRealm.NAME)).thenReturn(true);
-    assertThat(new OidcStateContributor(new OidcSettings(name -> null), realmManager).getState())
+    assertThat(new OidcStateContributor(TestSettings.of(name -> null), realmManager).getState())
         .containsEntry("oauth2Enabled", false);
   }
 
@@ -308,7 +308,7 @@ class OidcServletTest
       call.<HttpClientPlan.Customizer>getArgument(0).customize(plan);
       return plan.getClient().setDefaultRequestConfig(plan.getRequest().build()).build();
     });
-    return new OidcServlet(new OidcSettings(configuration::get), httpClientManager, accounts, realmManager,
+    return new OidcServlet(TestSettings.of(configuration::get), httpClientManager, accounts, realmManager,
         eventManager);
   }
 

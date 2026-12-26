@@ -48,7 +48,7 @@ class OidcEffectivePermissionsTest
   @BeforeEach
   void setUp() {
     when(store.read(anyString())).thenReturn(Optional.empty());
-    OidcSettings settings = new OidcSettings(new HashMap<>(Map.of(
+    OidcSettings settings = TestSettings.of(new HashMap<>(Map.of(
         "nexus.oidc.issuer", "https://idp.example.com",
         "nexus.oidc.client-id", "nexus",
         "NEXUS_OIDC_CLIENT_SECRET", "secret",

@@ -36,7 +36,7 @@ import static java.util.Objects.requireNonNull;
  * alone; the username is fixed at first login and never moves to someone else.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcAccounts
 {
   private static final String ANONYMOUS = "anonymous";

@@ -34,7 +34,7 @@ import static org.apache.shiro.subject.support.DefaultSubjectContext.PRINCIPALS_
  * so it would also end the sessions of a local user who has the same name.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcSessions
 {
   private static final Logger log = LoggerFactory.getLogger(OidcSessions.class);

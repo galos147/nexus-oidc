@@ -33,7 +33,7 @@ import static org.sonatype.nexus.common.app.ManagedLifecycle.Phase.TASKS;
  */
 @Component
 @ManagedLifecycle(phase = TASKS)
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcSafeguards
     extends StateGuardLifecycleSupport
 {

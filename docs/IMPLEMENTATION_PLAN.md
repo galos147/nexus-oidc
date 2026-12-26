@@ -19,6 +19,9 @@ Paths: `M` = `public/common/components/security/nexus-oauth2-plugin`, `UI` =
 | D6 | A user without any mapped group is refused, even with directly assigned roles | Fail closed; the provider stays in control of who gets in |
 | D7 | Accounts are never linked automatically. "Linking" is limited to an administrator deleting an SSO account so that it can be created anew | Avoids account takeover |
 | D8 | SSO pages are new. The existing `OAuth 2.0` and `User Tokens` pages are gated to the Pro edition and licence and are left alone | Must not bypass licensing |
+| D11 | All of SSO administration requires `nexus:*` | Whoever may choose the provider or a mapping can make themselves administrator |
+| D12 | All groups of the latest login are stored, mapped or not | Shows an administrator who a new mapping would affect |
+| D13 | Settings and mappings share one database row | They always change together |
 | D9 | Download tokens reuse `ApiKeyService`, work for repository content only, and expire | Existing storage and clean-up; least privilege |
 | D10 | The fork version lives in `docs/` and `CHANGELOG`; Maven versions stay `3.98.1-01` | Upstream version must not change |
 
@@ -41,7 +44,7 @@ Complexity: S small, M medium, L large. "After" lists dependencies.
 | ID | Task | Size | After | Files | Acceptance criteria and tests |
 |---|---|---|---|---|---|
 | CONF-001 | Stored settings, changed at runtime | L | SEC-005 | `OidcSettings`, new store and DAO | Invalid settings cannot be enabled; secret only in `SecretsService`; running logins see one consistent version; properties still work. Unit and database tests |
-| CONF-002 | Refuse unsupported deployment modes | S | CONF-001 | `ConditionalOnOidcEnabled` | JWT or clustered mode: endpoints absent, reason logged. Context test |
+| CONF-002 | Refuse unsupported deployment modes | S | CONF-001 | `ConditionalOnOidcAvailable` | JWT or clustered mode: endpoints absent, reason logged. Context test |
 | USER-001 | Account lifecycle: status, created, last login | M | CONF-001 | `OidcIdentity*`, `OidcAccounts`, `OidcUserManager` | Disabling refuses logins and ends sessions at once; existing tables upgraded in place. Database tests |
 | ROLE-001 | Group mappings and direct roles | M | CONF-001 | new mapping store, `OidcRealm` | Only existing roles can be mapped; effective roles as in D5; no claim grants a role by name. Escalation tests |
 | SESSION-001 | Revoke on demand and on change | S | USER-001 | `OidcSessions` | Administrator can end sessions; role and mapping changes apply to open sessions at once |

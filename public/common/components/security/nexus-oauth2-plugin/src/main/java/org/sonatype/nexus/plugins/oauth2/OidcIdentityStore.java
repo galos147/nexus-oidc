@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
  * Persists {@link OidcIdentityData}.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcIdentityStore
     extends ConfigStoreSupport<OidcIdentityDAO>
 {

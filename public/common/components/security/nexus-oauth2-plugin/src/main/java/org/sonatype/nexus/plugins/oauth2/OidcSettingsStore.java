@@ -12,21 +12,35 @@
  */
 package org.sonatype.nexus.plugins.oauth2;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import java.util.Optional;
 
-import org.sonatype.nexus.common.app.FeatureFlags;
+import org.sonatype.nexus.datastore.ConfigStoreSupport;
+import org.sonatype.nexus.datastore.api.DataSessionSupplier;
+import org.sonatype.nexus.transaction.Transactional;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 /**
- * Registers a component only when OIDC is switched on. Requires server-side sessions; JWT session mode is not supported.
+ * Persists {@link OidcSettingsData}. One row, so settings and group mappings always change together.
  */
-@Target({ElementType.TYPE, ElementType.METHOD})
-@Retention(RetentionPolicy.RUNTIME)
-@ConditionalOnProperty(name = {"nexus.oidc.enabled", FeatureFlags.SESSION_ENABLED}, havingValue = "true")
-@interface ConditionalOnOidcEnabled
+@Component
+@ConditionalOnOidcAvailable
+class OidcSettingsStore
+    extends ConfigStoreSupport<OidcSettingsDAO>
 {
+  @Autowired
+  OidcSettingsStore(final DataSessionSupplier sessionSupplier) {
+    super(sessionSupplier);
+  }
+
+  @Transactional
+  Optional<OidcSettingsData> load() {
+    return dao().get();
+  }
+
+  @Transactional
+  void save(final OidcSettingsData settings) {
+    dao().set(settings);
+  }
 }

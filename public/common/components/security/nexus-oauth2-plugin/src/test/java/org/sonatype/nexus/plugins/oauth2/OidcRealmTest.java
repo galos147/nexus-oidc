@@ -74,7 +74,7 @@ class OidcRealmTest
     when(store.read("https://idp.example.com", "sub-1")).thenReturn(Optional.of(account));
     when(store.browse()).thenReturn(List.of(account));
 
-    OidcSettings settings = new OidcSettings(new HashMap<>(Map.of(
+    OidcSettings settings = TestSettings.of(new HashMap<>(Map.of(
         "nexus.oidc.issuer", "https://idp.example.com",
         "nexus.oidc.client-id", "nexus",
         "NEXUS_OIDC_CLIENT_SECRET", "secret",
@@ -139,7 +139,7 @@ class OidcRealmTest
 
   @Test
   void invalidSettingsDisableTheRealmInsteadOfBreakingStartup() {
-    OidcSettings broken = new OidcSettings(name -> null);
+    OidcSettings broken = TestSettings.of(name -> null);
     OidcRealm disabled = new OidcRealm(broken, store,
         new PrincipalPermissionsCacheFactory(true, 10, () -> Time.minutes(2), false, 1));
 

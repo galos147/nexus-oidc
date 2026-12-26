@@ -51,7 +51,7 @@ import static java.util.Objects.requireNonNull;
  */
 @WebServlet("/oidc/*")
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcServlet
     extends HttpServlet
 {

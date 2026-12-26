@@ -26,7 +26,7 @@ import static java.util.Objects.requireNonNull;
  * Tells the login page to offer SSO, which it does next to the local login form.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcStateContributor
     implements StateContributor
 {

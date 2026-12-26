@@ -17,7 +17,7 @@ Maven, curl --Basic------> download token realm (planned) -> OidcRealm for permi
 | Part | Classes |
 |---|---|
 | Protocol | `OidcClient`, `ApacheHttpSender`, `UnloggedConnections`, `PendingLogin`, `PendingLoginStore` |
-| Settings | `OidcSettings`, `OidcConfiguration`, `ConditionalOnOidcEnabled`; database store *(planned)* |
+| Settings | `OidcSettings`, `OidcConfiguration`, `ConditionalOnOidcAvailable`; database store *(planned)* |
 | Accounts | `OidcAccounts`, `OidcIdentity*`, `OidcUserManager` |
 | Authorisation | `OidcRealm`, `OidcDefaultRoleExemption` |
 | Sessions | `OidcSessions`, `OidcSafeguards` |

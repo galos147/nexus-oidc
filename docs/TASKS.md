@@ -10,11 +10,11 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | SEC-003 | Identity rules | Completed | `OidcAccountsTest`, `changedNameAndEmailNeverReachAnotherAccount` end to end |
 | SEC-004 | Session limit and revocation | Completed | `OidcSessionsTest`, three end-to-end cases; restart recovery checked by hand. Local disabling follows in USER-001 |
 | SEC-005 | Protocol review | Completed | `OidcClientTest` (44), `OidcServletTest`, `PendingLoginStoreTest`; table in SECURITY.md |
-| CONF-001 | Stored settings, changed at runtime | In Progress | |
-| CONF-002 | Refuse unsupported deployment modes | Pending | |
-| USER-001 | Account lifecycle | Pending | |
-| ROLE-001 | Group mappings and direct roles | Pending | |
-| SESSION-001 | Revoke on demand and on change | Pending | |
+| CONF-001 | Stored settings, changed at runtime | Completed | `OidcSettingsTest` (12), `OidcConfigurationTest` (39) |
+| CONF-002 | Refuse unsupported deployment modes | Completed | `OidcAvailabilityTest` (3) |
+| USER-001 | Account lifecycle | In Progress | |
+| ROLE-001 | Group mappings and direct roles | In Progress | |
+| SESSION-001 | Revoke on demand and on change | In Progress | |
 | API-001 | Administration REST API | Pending | |
 | DIAG-001 | Diagnostics and connection test | Pending | |
 | UI-001 | Single Sign-On section | Pending | |

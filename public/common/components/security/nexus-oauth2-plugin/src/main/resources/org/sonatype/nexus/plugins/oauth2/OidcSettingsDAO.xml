@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+
+    Sonatype Nexus (TM) Open Source Version
+    Copyright (c) 2008-present Sonatype, Inc.
+    All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+
+    This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+    which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+
+    Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+    of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+    Eclipse Foundation. All other trademarks are the property of their respective owners.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.sonatype.nexus.plugins.oauth2.OidcSettingsDAO">
+
+  <insert id="createSchema">
+    CREATE TABLE IF NOT EXISTS oidc_settings (
+      id                       INT NOT NULL CHECK (id = 1),
+      enabled                  BOOLEAN NOT NULL,
+      provider_name            VARCHAR(200) NULL,
+      issuer                   VARCHAR(500) NULL,
+      client_id                VARCHAR(500) NULL,
+      client_secret            VARCHAR(200) NULL,
+      redirect_uri             VARCHAR(500) NULL,
+      scopes                   VARCHAR(500) NULL,
+      username_claim           VARCHAR(200) NULL,
+      email_claim              VARCHAR(200) NULL,
+      groups_claim             VARCHAR(200) NULL,
+      allowed_algorithms       VARCHAR(200) NULL,
+      session_lifetime_minutes VARCHAR(20) NULL,
+      token_lifetime_days      VARCHAR(20) NULL,
+      provider_logout          BOOLEAN NOT NULL,
+      group_roles              ${JSON_TYPE} NOT NULL,
+
+      CONSTRAINT pk_oidc_settings_id PRIMARY KEY (id)
+    );
+  </insert>
+
+  <select id="get" resultType="OidcSettingsData">
+    SELECT * FROM oidc_settings WHERE id = 1;
+  </select>
+
+  <insert id="set" parameterType="OidcSettingsData">
+    MERGE INTO oidc_settings (id, enabled, provider_name, issuer, client_id, client_secret,
+        redirect_uri, scopes, username_claim, email_claim, groups_claim,
+        allowed_algorithms, session_lifetime_minutes, token_lifetime_days, provider_logout, group_roles)
+    VALUES (1, #{enabled}, #{providerName}, #{issuer}, #{clientId}, #{clientSecret},
+        #{redirectUri}, #{scopes}, #{usernameClaim}, #{emailClaim}, #{groupsClaim},
+        #{allowedAlgorithms}, #{sessionLifetimeMinutes}, #{tokenLifetimeDays}, #{providerLogout}, #{groupRoles});
+  </insert>
+
+  <insert id="set" parameterType="OidcSettingsData" databaseId="PostgreSQL">
+    INSERT INTO oidc_settings (id, enabled, provider_name, issuer, client_id, client_secret,
+        redirect_uri, scopes, username_claim, email_claim, groups_claim,
+        allowed_algorithms, session_lifetime_minutes, token_lifetime_days, provider_logout, group_roles)
+    VALUES (1, #{enabled}, #{providerName}, #{issuer}, #{clientId}, #{clientSecret},
+        #{redirectUri}, #{scopes}, #{usernameClaim}, #{emailClaim}, #{groupsClaim},
+        #{allowedAlgorithms}, #{sessionLifetimeMinutes}, #{tokenLifetimeDays}, #{providerLogout}, #{groupRoles})
+    ON CONFLICT (id) DO UPDATE SET
+        enabled = #{enabled}, provider_name = #{providerName},
+        issuer = #{issuer}, client_id = #{clientId},
+        client_secret = #{clientSecret}, redirect_uri = #{redirectUri},
+        scopes = #{scopes}, username_claim = #{usernameClaim},
+        email_claim = #{emailClaim}, groups_claim = #{groupsClaim},
+        allowed_algorithms = #{allowedAlgorithms}, session_lifetime_minutes = #{sessionLifetimeMinutes},
+        token_lifetime_days = #{tokenLifetimeDays}, provider_logout = #{providerLogout},
+        group_roles = #{groupRoles};
+  </insert>
+
+  <delete id="clear">
+    DELETE FROM oidc_settings WHERE id = 1;
+  </delete>
+
+</mapper>

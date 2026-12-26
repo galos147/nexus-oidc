@@ -38,7 +38,7 @@ import static java.util.Objects.requireNonNull;
  * name that Nexus core and UI already associate with the {@code OAuth2} user source.
  */
 @Component
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 @Qualifier(OidcRealm.NAME)
 @Description("OpenID Connect Realm")
 class OidcRealm

@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
  * throwaway anonymous subject in place of the browser's own.
  */
 @Configuration
-@ConditionalOnOidcEnabled
+@ConditionalOnOidcAvailable
 class OidcFilterChainConfiguration
 {
   @Bean

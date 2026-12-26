@@ -134,7 +134,7 @@ class OidcSessionsTest
     // and also when the OIDC settings are broken
     RealmManager another = localLogin(false);
     OidcSessions untouched = mock(OidcSessions.class);
-    new OidcSafeguards(new OidcSettings(name -> null), another, untouched, mock(PeriodicJobService.class)).start();
+    new OidcSafeguards(TestSettings.of(name -> null), another, untouched, mock(PeriodicJobService.class)).start();
     verify(another).enableRealm(LOCAL);
     verifyNoInteractions(untouched);
   }
@@ -155,7 +155,7 @@ class OidcSessionsTest
   }
 
   private static OidcSettings settings() {
-    return new OidcSettings(Map.of(
+    return TestSettings.of(Map.of(
         "nexus.oidc.issuer", "https://idp.example.com",
         "nexus.oidc.client-id", "nexus",
         "NEXUS_OIDC_CLIENT_SECRET", "secret",
