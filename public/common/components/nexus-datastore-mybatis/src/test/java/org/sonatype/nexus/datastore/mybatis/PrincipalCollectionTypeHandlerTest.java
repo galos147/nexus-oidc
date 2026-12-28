@@ -15,12 +15,14 @@ package org.sonatype.nexus.datastore.mybatis;
 import java.sql.CallableStatement;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.Base64;
 
 import org.sonatype.nexus.crypto.LegacyCipherFactory.PbeCipher;
 import org.sonatype.nexus.datastore.mybatis.handlers.PrincipalCollectionTypeHandler;
 import org.sonatype.nexus.security.NexusSimplePrincipalCollection;
 import org.sonatype.nexus.security.RealmCaseMapping;
 
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.SimplePrincipalCollection;
 import org.junit.Before;
@@ -42,6 +44,14 @@ import org.mockito.junit.MockitoJUnitRunner;
 public class PrincipalCollectionTypeHandlerTest
 {
   private static final byte[] PRINCIPAL_COLLECTION_BYTES = {8, 5, 11, 110};
+
+  // new SimplePrincipalCollection("p1", "r1") written by Shiro 2.2.1
+  private static final String STORED_BY_SHIRO_2 =
+      "rO0ABXNyADJvcmcuYXBhY2hlLnNoaXJvLnN1YmplY3QuU2ltcGxlUHJpbmNpcGFsQ29sbGVjdGlvbqh/WCXGowhKAwABTAAPcmVhbG1Qcmlu"
+          + "Y2lwYWxzdAAPTGphdmEvdXRpbC9NYXA7eHBzcgAXamF2YS51dGlsLkxpbmtlZEhhc2hNYXA0wE5cEGzA+wIAAVoAC2FjY2Vzc09yZGVy"
+          + "eHIAEWphdmEudXRpbC5IYXNoTWFwBQfawcMWYNEDAAJGAApsb2FkRmFjdG9ySQAJdGhyZXNob2xkeHA/QAAAAAAADHcIAAAAEAAAAAF0"
+          + "AAJyMXNyABdqYXZhLnV0aWwuTGlua2VkSGFzaFNldNhs11qV3SoeAgAAeHIAEWphdmEudXRpbC5IYXNoU2V0ukSFlZa4tzQDAAB4cHcM"
+          + "AAAAED9AAAAAAAABdAACcDF4eAB3AQFxAH4ABXg=";
 
   private static final int AN_INDEX = 0;
 
@@ -87,6 +97,23 @@ public class PrincipalCollectionTypeHandlerTest
         new SimplePrincipalCollection("p1", "r1"), null);
 
     verify(preparedStatement).setBytes(AN_INDEX, PRINCIPAL_COLLECTION_BYTES);
+  }
+
+  @Test
+  public void shouldReadWhatShiro2Stored() throws Exception {
+    byte[] stored = Base64.getDecoder().decode(STORED_BY_SHIRO_2);
+    when(resultSet.getBytes(COLUMN)).thenReturn(stored);
+    when(databaseCipher.decrypt(stored)).thenReturn(stored);
+
+    assertThat(principalCollectionTypeHandler.getNullableResult(resultSet, COLUMN), is(principalCollection));
+  }
+
+  @Test
+  public void shouldStoreSignedInUserLikeShiro2() throws Exception {
+    principalCollectionTypeHandler.setNonNullParameter(preparedStatement, AN_INDEX,
+        ImmutablePrincipalCollection.ofSinglePrincipal("p1", "r1"), null);
+
+    verify(databaseCipher).encrypt(Base64.getDecoder().decode(STORED_BY_SHIRO_2));
   }
 
   @Test

@@ -76,6 +76,13 @@ public abstract class AbstractSerializableTypeHandler<T>
    */
   protected abstract Set<Class<?>> getAllowedClasses();
 
+  /**
+   * Lets subclasses replace an object with an equivalent one of an allowed class before it is stored.
+   */
+  protected T toStoredForm(final T object) {
+    return object;
+  }
+
   @Override
   public final void setNonNullParameter(
       final PreparedStatement ps,
@@ -83,7 +90,7 @@ public abstract class AbstractSerializableTypeHandler<T>
       final T parameter,
       final JdbcType jdbcType) throws SQLException
   {
-    ps.setBytes(parameterIndex, serialize(parameter));
+    ps.setBytes(parameterIndex, serialize(toStoredForm(parameter)));
   }
 
   @Override

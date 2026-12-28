@@ -13,6 +13,7 @@
 package org.sonatype.nexus.security;
 
 import org.apache.shiro.authc.SimpleAuthenticationInfo;
+import org.apache.shiro.subject.PrincipalCollection;
 
 public class NexusSimpleAuthenticationInfo
     extends SimpleAuthenticationInfo
@@ -23,6 +24,15 @@ public class NexusSimpleAuthenticationInfo
       final RealmCaseMapping realmCaseMapping)
   {
     this.principals = new NexusSimplePrincipalCollection(principal, realmCaseMapping);
+    this.credentials = credentials;
+  }
+
+  /**
+   * Keeps the given principals as they are. The constructor of Shiro copies them, which loses their type and with it
+   * that they belong to the anonymous user.
+   */
+  public NexusSimpleAuthenticationInfo(final PrincipalCollection principals, final Object credentials) {
+    this.principals = principals;
     this.credentials = credentials;
   }
 }

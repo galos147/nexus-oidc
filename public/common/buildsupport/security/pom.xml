@@ -28,7 +28,7 @@
   <packaging>pom</packaging>
 
   <properties>
-    <apache-shiro.version>2.2.1</apache-shiro.version>
+    <apache-shiro.version>3.0.2</apache-shiro.version>
     <bouncycastle.version>1.86</bouncycastle.version>
     <bcpkix.fips.version>2.1.12</bcpkix.fips.version>
     <bcpg.fips.version>2.1.13</bcpg.fips.version>
@@ -48,14 +48,12 @@
         <version>${java-jwt.version}</version>
       </dependency>
 
-      <!-- shiro -->
+      <!-- shiro: since 3.0 there is only the Jakarta EE build, without a classifier -->
 
       <dependency>
         <groupId>org.apache.shiro</groupId>
         <artifactId>shiro-core</artifactId>
         <version>${apache-shiro.version}</version>
-        <!-- NEXUS-46395: jakarta classifier swaps Shiro to its Jakarta EE 9+ build (jakarta.servlet) -->
-        <classifier>jakarta</classifier>
         <exclusions>
           <exclusion>
             <groupId>commons-logging</groupId>
@@ -65,15 +63,6 @@
             <groupId>commons-beanutils</groupId>
             <artifactId>commons-beanutils</artifactId>
           </exclusion>
-          <!--
-          Shiro 2.x split the former fat-jar into separate modules. shiro-core:jakarta
-          NO LONGER contains shiro-lang/shiro-cache/shiro-crypto-*/shiro-config-*/shiro-event,
-          so the previous blanket "org.apache.shiro:*" exclusion (safe under 1.13.0's fat-jar)
-          would now strip required runtime classes. Those split modules are servlet-free
-          single-flavor artifacts pulled transitively by this POM and must be kept. Only the
-          servlet-touching shiro-web / shiro-spring still ship a jakarta classifier; their
-          unclassified (javax.servlet) variants are excluded on those declarations below.
-          -->
         </exclusions>
       </dependency>
 
@@ -81,8 +70,6 @@
         <groupId>org.apache.shiro</groupId>
         <artifactId>shiro-web</artifactId>
         <version>${apache-shiro.version}</version>
-        <!-- NEXUS-46395: jakarta classifier swaps Shiro to its Jakarta EE 9+ build (jakarta.servlet) -->
-        <classifier>jakarta</classifier>
         <exclusions>
           <exclusion>
             <groupId>commons-logging</groupId>
@@ -91,27 +78,6 @@
           <exclusion>
             <groupId>commons-beanutils</groupId>
             <artifactId>commons-beanutils</artifactId>
-          </exclusion>
-          <!--
-          NEXUS-46395 (Shiro 2.x): shiro-web:jakarta's POM still references the UNCLASSIFIED
-          (javax.servlet) shiro-core plus the javax servlet/jsp APIs. Left in, the javax-flavored
-          shiro-core ships alongside our shiro-core:jakarta declaration above, reproducing the
-          split-package collision in org.apache.shiro.web.*. Exclude only those javax-flavored
-          transitives, NOT the whole org.apache.shiro group, since the 2.x split modules
-          (shiro-lang/shiro-cache/shiro-crypto-*/shiro-config-*/shiro-event) are required and
-          arrive via shiro-core:jakarta.
-          -->
-          <exclusion>
-            <groupId>org.apache.shiro</groupId>
-            <artifactId>shiro-core</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>javax.servlet</groupId>
-            <artifactId>javax.servlet-api</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>javax.servlet.jsp</groupId>
-            <artifactId>jsp-api</artifactId>
           </exclusion>
         </exclusions>
       </dependency>
@@ -120,35 +86,10 @@
         <groupId>org.apache.shiro</groupId>
         <artifactId>shiro-spring</artifactId>
         <version>${apache-shiro.version}</version>
-        <!-- NEXUS-46395: jakarta classifier swaps Shiro to its Jakarta EE 9+ build (jakarta.servlet) -->
-        <classifier>jakarta</classifier>
         <exclusions>
           <exclusion>
             <groupId>commons-logging</groupId>
             <artifactId>commons-logging</artifactId>
-          </exclusion>
-          <!--
-          NEXUS-46395 (Shiro 2.x): shiro-spring:jakarta's POM references the unclassified
-          shiro-core and shiro-web, smuggling the javax.servlet variant onto the runtime
-          classpath alongside our :jakarta declarations. Exclude only those javax-flavored
-          servlet artifacts; the required 2.x split modules still arrive via shiro-core:jakarta.
-          See the comment block on shiro-web above for the full justification.
-          -->
-          <exclusion>
-            <groupId>org.apache.shiro</groupId>
-            <artifactId>shiro-core</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>org.apache.shiro</groupId>
-            <artifactId>shiro-web</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>javax.servlet</groupId>
-            <artifactId>javax.servlet-api</artifactId>
-          </exclusion>
-          <exclusion>
-            <groupId>javax.servlet.jsp</groupId>
-            <artifactId>jsp-api</artifactId>
           </exclusion>
         </exclusions>
       </dependency>

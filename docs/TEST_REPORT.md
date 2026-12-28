@@ -64,3 +64,26 @@ sign-in works in the UI (204) and over REST (200), and a wrong password is refus
 
 PostgreSQL, providers other than Keycloak, macOS, Linux other than in
 the Docker image (see [DOCKER.md](DOCKER.md)), load, many users at once, upgrade of a production database.
+
+# Update of Shiro, MyBatis and the Docker image (for 1.0.0-rc2)
+
+2026-12-28, in Linux containers on Docker 29, JDK 25, Keycloak 26.8.4, H2 database. Shiro 3.0.2, MyBatis 3.5.20, OGNL 3.4.18.
+
+| What | Result |
+|---|---|
+| Java tests of all modules | 13 635 run, 3 not passed because of the test container |
+| End to end with Keycloak (`KeycloakLoginIT`, `SsoAdministrationIT`) | 32 passed |
+| Classic UI, `nexus-coreui-plugin` | 2142 passed, 3 skipped |
+| Shared UI, `nexus-ui-plugin` | 775 of 776 test files passed; the 9 failures in `DetailPanel.test.tsx` are those of upstream |
+| Trivy 0.77.0, image with its operating system | no critical or high, 50 medium and 5 low, none with a fix available |
+| SonarQube Community 26.12, files this fork changes or adds | quality gate passed, 16 findings, none of them a defect |
+
+- The 3 tests need something the test container lacks: a user other than root (`AdminPasswordFileManagerImplTest`),
+  Docker (`FlywayPostgresqlPluginTest`), and a `.log` file that `.dockerignore` leaves out
+  (`LastShutdownTimeServiceImplTest`).
+- `ExtDirectJsonRequestProcessorThreadTest`, new here, lacked its setup in the run of all modules. It was corrected and
+  passes in the run of its module.
+- Both UI suites again needed the transformation of `.mjs` files described above.
+- By script, with data created by 1.0.0-rc1: passwords, downloads, uploads, anonymous access, sign-in and sign-out in the
+  UI, permissions in the UI, and the removal of a role, which takes effect at once.
+- With the options for fewer rights in [DOCKER.md](DOCKER.md) the image starts, and sign-in, upload and download work.

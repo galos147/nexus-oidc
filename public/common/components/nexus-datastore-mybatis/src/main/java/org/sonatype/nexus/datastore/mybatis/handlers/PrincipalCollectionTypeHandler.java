@@ -28,6 +28,7 @@ import org.sonatype.nexus.security.RealmCaseMapping;
 import org.sonatype.nexus.security.anonymous.AnonymousPrincipalCollection;
 
 import org.apache.ibatis.type.TypeHandler;
+import org.apache.shiro.subject.ImmutablePrincipalCollection;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.SimplePrincipalCollection;
 
@@ -68,5 +69,14 @@ public class PrincipalCollectionTypeHandler
   @Override
   protected Set<Class<?>> getAllowedClasses() {
     return ALLOWED_CLASSES;
+  }
+
+  /**
+   * Since version 3 Shiro describes a signed-in user with {@link ImmutablePrincipalCollection}. The stored form stays
+   * the one of earlier versions, so that these can still read the database.
+   */
+  @Override
+  protected PrincipalCollection toStoredForm(final PrincipalCollection principals) {
+    return principals instanceof ImmutablePrincipalCollection ? new SimplePrincipalCollection(principals) : principals;
   }
 }

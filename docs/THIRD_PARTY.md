@@ -14,6 +14,7 @@ the same header as the rest of the source. No upstream notice was removed.
 | com.github.stephenc.jcip:jcip-annotations | 1.0-1 | Apache 2.0 |
 | net.minidev:json-smart | 2.6.1 | Apache 2.0 |
 | net.minidev:accessors-smart | 2.6.1 | Apache 2.0 |
+| org.owasp.encoder:encoder, used by Shiro 3 | 1.6.0 | BSD 3-Clause |
 
 Keycloak is used for tests only and is not distributed.
 

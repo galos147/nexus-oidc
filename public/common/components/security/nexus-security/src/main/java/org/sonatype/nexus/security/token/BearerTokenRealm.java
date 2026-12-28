@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.inject.Provider;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.sonatype.nexus.security.NexusSimpleAuthenticationInfo;
 import org.sonatype.nexus.security.UserPrincipalsHelper;
 import org.sonatype.nexus.security.authc.NexusApiKeyAuthenticationToken;
 import org.sonatype.nexus.security.authc.apikey.ApiKey;
@@ -28,7 +29,6 @@ import com.google.common.annotations.VisibleForTesting;
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
-import org.apache.shiro.authc.SimpleAuthenticationInfo;
 import org.apache.shiro.realm.AuthenticatingRealm;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.subject.Subject;
@@ -96,7 +96,7 @@ public abstract class BearerTokenRealm
     return getPrincipals(token).map(principals -> {
       try {
         if (anonymousAndSupported(principals) || principalsHelper.getUserStatus(principals).isActive()) {
-          return new SimpleAuthenticationInfo(principals, token.getCredentials());
+          return new NexusSimpleAuthenticationInfo(principals, token.getCredentials());
         }
       }
       catch (final UserNotFoundException e) {

@@ -65,6 +65,14 @@ The key file looks like this. Set it up before you store secrets, and keep a cop
 {"active": "key1", "keys": [{"id": "key1", "key": "a long random text"}]}
 ```
 
+### With fewer rights
+
+The image also runs with a read-only file system and without Linux capabilities. Add these options to `docker run`:
+
+```shell
+--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
+```
+
 ## Kubernetes
 
 There are no manifests here yet. What they have to respect:
@@ -73,7 +81,8 @@ There are no manifests here yet. What they have to respect:
 - This edition stores its data in H2, a database in a file. Use a volume on block storage, not NFS. Give the pod time to
   stop (`terminationGracePeriodSeconds: 120`), and back up `/nexus-data` regularly. Sonatype recommends PostgreSQL for
   Kubernetes, which this edition does not offer.
-- `securityContext`: `runAsNonRoot: true`, `runAsUser: 200`, `fsGroup: 200`.
+- `securityContext`: `runAsNonRoot: true`, `runAsUser: 200`, `fsGroup: 200`. For the container also
+  `readOnlyRootFilesystem: true` with an `emptyDir` at `/tmp`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`.
 - `httpGet` probes on `/service/rest/v1/status` (the image contains no `curl`), with a startup probe that allows a few minutes.
 - An Ingress with https and a raised limit for uploads.
 - The redirect URI is the public address: `https://nexus.example.com/oidc/callback`.
@@ -92,7 +101,7 @@ with the mounted certificate and refused without; the key file. Not tested: Kube
 ## Publishing the image
 
 Pushing a version tag, such as `v1.0.0-rc1`, to GitHub starts `.github/workflows/docker-image.yml`. It builds the image,
-checks that it starts, and publishes it at `ghcr.io` with the version as its tag. It is as public as the repository.
+checks that it starts, scans it with Trivy, and publishes it at `ghcr.io` with the version as its tag. It is as public as the repository.
 
 A private registry is fine for your own use. Before offering the image to others, read about trademarks in
 [THIRD_PARTY.md](THIRD_PARTY.md).

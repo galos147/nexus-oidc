@@ -12,19 +12,34 @@
  */
 package org.sonatype.nexus.security.anonymous;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+
 import jakarta.inject.Provider;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.security.subject.FakeAlmightySubject;
 
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.mgt.DefaultSecurityManager;
+import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -65,6 +80,57 @@ public class AnonymousFilterTest
     underTest.preHandle(request, null);
 
     verify(anonymousManager).buildSubject();
+  }
+
+  /**
+   * As in a real request, where Shiro runs the filter within the subject it found. A subject that is only bound with
+   * {@code ThreadContext} would be ignored there on Java 25.
+   */
+  @Test
+  public void restOfRequestRunsAsAnonymous() throws Exception {
+    DefaultSecurityManager securityManager = new DefaultSecurityManager();
+    Subject unknown = new Subject.Builder(securityManager).sessionCreationEnabled(false).buildSubject();
+    Subject anonymous = new Subject.Builder(securityManager).sessionCreationEnabled(false)
+        .principals(new AnonymousPrincipalCollection(ANONYMOUS_USER, "realm"))
+        .buildSubject();
+    when(eventManager.get()).thenReturn(mock(EventManager.class));
+    when(anonymousManagerProvider.get()).thenReturn(anonymousManager);
+    when(anonymousManager.isEnabled()).thenReturn(true);
+    when(anonymousManager.getConfiguration()).thenReturn(mock(AnonymousConfiguration.class));
+    when(anonymousManager.getConfiguration().getUserId()).thenReturn(ANONYMOUS_USER);
+    when(anonymousManager.buildSubject()).thenReturn(anonymous);
+    Map<String, Object> attributes = new HashMap<>();
+    doAnswer(call -> attributes.put(call.getArgument(0), call.getArgument(1)))
+        .when(request).setAttribute(any(), any());
+    doAnswer(call -> attributes.remove(call.<String>getArgument(0))).when(request).removeAttribute(any());
+    when(request.getAttribute(any())).thenAnswer(call -> attributes.get(call.<String>getArgument(0)));
+
+    List<Boolean> seen = new ArrayList<>();
+    unknown.execute((Callable<Void>) () -> {
+      underTest.doFilterInternal(request, null,
+          (req, res) -> seen.add(AnonymousHelper.isAnonymous(SecurityUtils.getSubject())));
+      seen.add(AnonymousHelper.isAnonymous(SecurityUtils.getSubject()));
+      return null;
+    });
+
+    assertEquals(List.of(true, false), seen);
+  }
+
+  @Test
+  public void failureOfRequestIsPassedOn() throws Exception {
+    Subject anonymous = new Subject.Builder(new DefaultSecurityManager()).buildSubject();
+    when(request.getAttribute(any())).thenReturn(anonymous);
+
+    IOException thrown = assertThrows(IOException.class, () -> underTest.executeChain(request, null, (req, res) -> {
+      throw new IOException("expected");
+    }));
+
+    assertEquals("expected", thrown.getMessage());
+  }
+
+  @After
+  public void cleanup() {
+    ThreadContext.remove();
   }
 
 }

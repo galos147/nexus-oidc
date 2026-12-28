@@ -12,8 +12,6 @@
  */
 package org.apache.shiro.nexus;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,20 +19,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.apache.shiro.session.ExpiredSessionException;
 import org.apache.shiro.session.Session;
 import org.apache.shiro.session.StoppedSessionException;
-import org.apache.shiro.session.mgt.DefaultSessionContext;
 import org.apache.shiro.session.mgt.SimpleSession;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Verifies that {@link NexusSessionFactory} produces sessions whose timestamp/expiry
- * fields are {@code volatile}, preventing false session expiry on ARM64 where
- * Shiro 2.x plain fields allow stale CPU-cache reads under concurrent load.
+ * Verifies that sessions of {@link NexusSessionFactory} do not expire falsely under concurrent use, as those of
+ * Shiro 2.x did on ARM64. Shiro 3.0.0 fixed it.
  *
  * See NEXUS-54763 and https://github.com/apache/shiro/pull/2712
  */
@@ -43,112 +38,7 @@ class NexusSessionFactoryTest
   private final NexusSessionFactory factory = new NexusSessionFactory();
 
   /**
-   * Confirms Shiro's SimpleSession fields are NOT volatile (the root cause).
-   * This test documents why the fix is needed in the first place.
-   */
-  @Test
-  void shiroSimpleSession_fieldsAreNotVolatile() throws Exception {
-    for (String fieldName : new String[]{"lastAccessTime", "stopTimestamp", "expired", "timeout"}) {
-      Field field = SimpleSession.class.getDeclaredField(fieldName);
-      assertFalse(
-          Modifier.isVolatile(field.getModifiers()),
-          "Shiro SimpleSession." + fieldName + " is now volatile — Shiro has been upgraded to ≥3.0.0; "
-              + "remove the volatile subclass fields in NexusSessionFactory.SimpleSessionImpl as they are no longer needed");
-    }
-  }
-
-  /**
-   * Confirms NexusSessionFactory produces sessions with volatile fields.
-   * This is the fix for NEXUS-54763.
-   */
-  @Test
-  void nexusSession_timestampFieldsAreVolatile() throws Exception {
-    Session session = factory.createSession(null);
-
-    for (String fieldName : new String[]{"lastAccessTime", "stopTimestamp", "expired", "timeout"}) {
-      Field field = session.getClass().getDeclaredField(fieldName);
-      assertTrue(
-          Modifier.isVolatile(field.getModifiers()),
-          "NexusSessionFactory session." + fieldName
-              + " must be volatile to prevent ARM64 race condition (NEXUS-54763)");
-    }
-  }
-
-  /**
-   * Reproduces the ARM64 race condition:
-   * Simulates a stale CPU-cache read of lastAccessTime (as happens on ARM64)
-   * and verifies the fixed session does NOT falsely expire.
-   *
-   * Without the fix: ExpiredSessionException is thrown.
-   * With the fix: Session remains valid because validate() reads the volatile field.
-   */
-  @Test
-  void nexusSession_doesNotFalselyExpireWhenParentFieldIsStale() throws Exception {
-    Session session = factory.createSession(null);
-    session.setTimeout(1_800_000L); // 30 minutes
-    session.touch();
-
-    // Simulate ARM64 stale read: set parent SimpleSession.lastAccessTime to 2 hours ago
-    // On ARM64, a thread can read this stale value instead of the updated volatile field
-    Field parentField = SimpleSession.class.getDeclaredField("lastAccessTime");
-    parentField.setAccessible(true);
-    parentField.set(session, new Date(System.currentTimeMillis() - 2 * 3600 * 1000));
-
-    // The fixed session reads volatile field in getLastAccessTime() — not the stale parent field
-    // So validate() sees the correct recent timestamp and does NOT expire the session
-    assertDoesNotThrow(
-        () -> ((SimpleSession) session).validate(),
-        "Session must not expire due to stale parent field read — volatile field should be used (NEXUS-54763)");
-  }
-
-  /**
-   * Verifies the host constructor path (createSession with non-null host)
-   * also produces volatile fields — covers the SimpleSessionImpl(String host) branch.
-   */
-  @Test
-  void nexusSession_withHost_timestampFieldsAreVolatile() throws Exception {
-    DefaultSessionContext context = new DefaultSessionContext();
-    context.setHost("127.0.0.1");
-    Session session = factory.createSession(context);
-
-    for (String fieldName : new String[]{"lastAccessTime", "stopTimestamp", "expired", "timeout"}) {
-      Field field = session.getClass().getDeclaredField(fieldName);
-      assertTrue(
-          Modifier.isVolatile(field.getModifiers()),
-          "NexusSessionFactory session (host constructor)." + fieldName
-              + " must be volatile to prevent ARM64 race condition (NEXUS-54763)");
-    }
-  }
-
-  /**
-   * Confirms that an unfixed plain SimpleSession DOES falsely expire
-   * when its lastAccessTime field is set to a stale value.
-   * This documents the bug behaviour.
-   */
-  @Test
-  void plainShiroSession_falselyExpiresWhenFieldIsStale() throws Exception {
-    SimpleSession session = new SimpleSession();
-    session.setTimeout(1_800_000L);
-    session.touch();
-
-    // Same stale read simulation on unfixed SimpleSession
-    Field field = SimpleSession.class.getDeclaredField("lastAccessTime");
-    field.setAccessible(true);
-    field.set(session, new Date(System.currentTimeMillis() - 2 * 3600 * 1000));
-
-    // Without volatile, validate() reads the stale field directly and throws
-    assertThrows(
-        ExpiredSessionException.class,
-        session::validate,
-        "Plain Shiro SimpleSession should falsely expire on stale field read — confirming the bug");
-  }
-
-  /**
-   * Regression test from PR #17642 review (Charan Boppe): SimpleSession.touch()/stop()/expire()
-   * write directly to the parent's private fields via bytecode putfield, bypassing this
-   * subclass's overridden setters entirely. Since the volatile subclass fields are only
-   * ever populated at construction time, sessions must not falsely expire despite continuous
-   * real touch() activity well within the configured timeout.
+   * Sessions must not falsely expire despite continuous real touch() activity well within the configured timeout.
    */
   @Test
   void nexusSession_remainsValidWithContinuousActivity_REGRESSION() throws Exception {
@@ -166,14 +56,10 @@ class NexusSessionFactoryTest
   }
 
   /**
-   * Verifies the documented assumption in SimpleSessionImpl's constructors (see
-   * NexusSessionFactory.java) that Shiro's SimpleSession() / SimpleSession(String)
-   * constructors do not internally invoke overridable setters. If a future Shiro
-   * upgrade changes this, the volatile fields would be populated before the subclass's
-   * own constructor body runs, and this test would surface the mismatch.
+   * A new session has its timestamps and timeout.
    */
   @Test
-  void nexusSession_constructorFieldsMatchParentAfterConstruction() throws Exception {
+  void nexusSession_isPopulatedAfterConstruction() throws Exception {
     Session session = factory.createSession(null);
 
     assertTrue(
@@ -232,13 +118,10 @@ class NexusSessionFactoryTest
   }
 
   /**
-   * Exercises the overridden stop() (previously untested, per PR #17642 coverage review):
-   * verifies its idempotency (matching SimpleSession.stop()'s own "only set once" contract),
-   * that the volatile stopTimestamp is populated and stays in sync with the parent's field,
-   * and that a stopped session throws StoppedSessionException on validate().
+   * stop() sets the timestamp once, and a stopped session throws StoppedSessionException on validate().
    */
   @Test
-  void nexusSession_stopIsIdempotentAndStaysInSyncWithParent() throws Exception {
+  void nexusSession_stopIsIdempotent() throws Exception {
     Session session = factory.createSession(null);
 
     session.stop();
@@ -251,14 +134,6 @@ class NexusSessionFactoryTest
         firstStopTimestamp.equals(((SimpleSession) session).getStopTimestamp()),
         "A second stop() call must not change stopTimestamp — stop() must remain idempotent (NEXUS-54763)");
 
-    // Parent's own field (read directly, bypassing the overridden getter) must match the
-    // volatile subclass value — confirms the dual-write in setStopTimestamp() stays in sync
-    Field parentField = SimpleSession.class.getDeclaredField("stopTimestamp");
-    parentField.setAccessible(true);
-    assertTrue(
-        firstStopTimestamp.equals(parentField.get(session)),
-        "Parent SimpleSession.stopTimestamp must be kept in sync via the dual-write setter (NEXUS-54763)");
-
     assertThrows(
         StoppedSessionException.class,
         () -> ((SimpleSession) session).validate(),
@@ -266,13 +141,10 @@ class NexusSessionFactoryTest
   }
 
   /**
-   * Exercises the overridden expire() (previously untested, per PR #17642 coverage review):
-   * lets a short timeout lapse, confirms validate() throws ExpiredSessionException, and
-   * confirms expire()'s effects (isExpired() true, getStopTimestamp() populated) are visible
-   * afterwards through the volatile fields — and that the parent's own fields stay in sync.
+   * A session past its timeout throws ExpiredSessionException on validate(), and is expired and stopped afterwards.
    */
   @Test
-  void nexusSession_expireSetsExpiredAndStopTimestampInSyncWithParent() throws Exception {
+  void nexusSession_expireSetsExpiredAndStopTimestamp() throws Exception {
     Session session = factory.createSession(null);
     session.setTimeout(50L);
     session.touch();
@@ -289,17 +161,5 @@ class NexusSessionFactoryTest
     assertTrue(
         ((SimpleSession) session).getStopTimestamp() != null,
         "getStopTimestamp() must be populated after expire() calls stop() internally (NEXUS-54763)");
-
-    Field expiredParentField = SimpleSession.class.getDeclaredField("expired");
-    expiredParentField.setAccessible(true);
-    assertTrue(
-        (boolean) expiredParentField.get(session),
-        "Parent SimpleSession.expired must be kept in sync via the dual-write setter (NEXUS-54763)");
-
-    Field stopTimestampParentField = SimpleSession.class.getDeclaredField("stopTimestamp");
-    stopTimestampParentField.setAccessible(true);
-    assertTrue(
-        stopTimestampParentField.get(session) != null,
-        "Parent SimpleSession.stopTimestamp must be kept in sync via the dual-write setter (NEXUS-54763)");
   }
 }

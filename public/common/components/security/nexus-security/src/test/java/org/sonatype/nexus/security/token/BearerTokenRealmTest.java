@@ -39,6 +39,7 @@ import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.hamcrest.core.IsNull.notNullValue;
 import static org.hamcrest.core.IsNull.nullValue;
+import static org.hamcrest.core.IsSame.sameInstance;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -120,6 +121,14 @@ public class BearerTokenRealmTest
   public void getAuthInfoWhenActive() throws Exception {
     AuthenticationInfo authenticationInfo = underTest.doGetAuthenticationInfo(token);
     assertThat(authenticationInfo.getPrincipals(), is(notNullValue()));
+  }
+
+  /**
+   * The type of the principals tells that they belong to the anonymous user, who must not get the default role.
+   */
+  @Test
+  public void authInfoKeepsThePrincipals() {
+    assertThat(underTest.doGetAuthenticationInfo(token).getPrincipals(), sameInstance(principalCollection));
   }
 
   @Test

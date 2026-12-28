@@ -14,7 +14,9 @@ package org.sonatype.nexus.security.anonymous;
 
 import java.util.Date;
 import java.util.Set;
+import java.util.concurrent.Callable;
 
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.annotation.WebFilter;
@@ -23,13 +25,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.security.ClientInfo;
 
+import com.google.common.base.Throwables;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.net.HttpHeaders;
 import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.inject.Provider;
 import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.subject.ExecutionException;
 import org.apache.shiro.subject.Subject;
-import org.apache.shiro.util.ThreadContext;
 import org.apache.shiro.web.servlet.AdviceFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +56,7 @@ public class AnonymousFilter
 
   private static final int CACHE_SIZE = 100;
 
-  private static final String ORIGINAL_SUBJECT = AnonymousFilter.class.getName() + ".originalSubject";
+  private static final String ANONYMOUS_SUBJECT = AnonymousFilter.class.getName() + ".anonymousSubject";
 
   private static final Logger log = LoggerFactory.getLogger(AnonymousFilter.class);
 
@@ -78,10 +81,9 @@ public class AnonymousFilter
 
     if ((subject.getPrincipal() == null || isAnonymousUser(manager, subject))
         && manager.isEnabled()) {
-      request.setAttribute(ORIGINAL_SUBJECT, subject);
       subject = manager.buildSubject();
-      ThreadContext.bind(subject);
-      log.trace("Bound anonymous subject: {}", subject);
+      request.setAttribute(ANONYMOUS_SUBJECT, subject);
+      log.trace("Using anonymous subject: {}", subject);
 
       // fire an event if we haven't already seen this ClientInfo since the server started
       if (request instanceof HttpServletRequest) {
@@ -103,16 +105,32 @@ public class AnonymousFilter
     return true;
   }
 
+  /**
+   * Runs the rest of the request as the anonymous subject, if {@link #preHandle} chose it. On Java 25 and later Shiro
+   * keeps the subject of a request in a scoped value, and ignores one that is bound with {@code ThreadContext}.
+   */
   @Override
-  public void afterCompletion(
+  protected void executeChain(
       final ServletRequest request,
       final ServletResponse response,
-      final Exception exception) throws Exception
+      final FilterChain chain) throws Exception
   {
-    Subject subject = (Subject) request.getAttribute(ORIGINAL_SUBJECT);
-    if (subject != null) {
-      log.trace("Binding original subject: {}", subject);
-      ThreadContext.bind(subject);
+    Subject subject = (Subject) request.getAttribute(ANONYMOUS_SUBJECT);
+    if (subject == null) {
+      super.executeChain(request, response, chain);
+      return;
+    }
+    request.removeAttribute(ANONYMOUS_SUBJECT);
+    try {
+      subject.execute((Callable<Void>) () -> {
+        super.executeChain(request, response, chain);
+        return null;
+      });
+    }
+    catch (ExecutionException e) {
+      Throwables.throwIfInstanceOf(e.getCause(), Exception.class);
+      Throwables.throwIfUnchecked(e.getCause());
+      throw e;
     }
   }
 

@@ -21,7 +21,6 @@ import com.google.common.base.Throwables;
 import com.softwarementors.extjs.djn.servlet.ssm.SsmJsonRequestProcessorThread;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.subject.Subject;
-import org.apache.shiro.subject.support.SubjectThreadState;
 
 import static com.google.common.base.Preconditions.checkState;
 
@@ -35,21 +34,16 @@ public class ExtDirectJsonRequestProcessorThread
     extends SsmJsonRequestProcessorThread
 {
 
-  private final SubjectThreadState threadState;
-
   private final Callable<String> processRequest;
 
   public ExtDirectJsonRequestProcessorThread() {
     Subject subject = SecurityUtils.getSubject();
     checkState(subject != null, "Subject is not set");
-    // create the thread state by this moment as this is created in the master (web container) thread
-    threadState = new SubjectThreadState(subject);
-
     final String baseUrl = BaseUrlHolder.get();
     final String relativePath = BaseUrlHolder.getRelativePath();
 
-    processRequest = () -> {
-      threadState.bind();
+    // associate the subject now, as this is created in the master (web container) thread
+    processRequest = subject.associateWith((Callable<String>) () -> {
       UserIdMdcHelper.set();
       try {
         // apply base-url from the original thread
@@ -59,9 +53,8 @@ public class ExtDirectJsonRequestProcessorThread
       }
       finally {
         UserIdMdcHelper.unset();
-        threadState.restore();
       }
-    };
+    });
   }
 
   @Override

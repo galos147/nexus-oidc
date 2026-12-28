@@ -27,8 +27,7 @@ import org.sonatype.nexus.security.realm.RealmManager;
 import org.sonatype.nexus.security.role.Role;
 
 import org.apache.shiro.subject.Subject;
-import org.apache.shiro.subject.support.SubjectThreadState;
-import org.apache.shiro.util.ThreadState;
+import org.apache.shiro.util.ThreadContext;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -67,8 +66,6 @@ public class DefaultRoleStateContributorTest
 
   private Role defaultRole;
 
-  private ThreadState subjectThreadState;
-
   @Before
   public void setupDefaultRoleRealm() {
     defaultRole = new Role();
@@ -80,9 +77,7 @@ public class DefaultRoleStateContributorTest
 
   @After
   public void clearSubject() {
-    if (subjectThreadState != null) {
-      subjectThreadState.clear();
-    }
+    ThreadContext.remove();
   }
 
   @Test
@@ -224,10 +219,7 @@ public class DefaultRoleStateContributorTest
   }
 
   private void setSubject(Subject subject) {
-    assert subjectThreadState == null;
-
-    subjectThreadState = new SubjectThreadState(subject);
-    subjectThreadState.bind();
+    ThreadContext.bind(subject);
   }
 
 }

@@ -26,7 +26,6 @@ import org.sonatype.nexus.security.realm.RealmManager;
 import org.apache.shiro.nexus.NexusWebSessionManager;
 import org.apache.shiro.session.InvalidSessionException;
 import org.apache.shiro.session.Session;
-import org.apache.shiro.session.mgt.DefaultSessionContext;
 import org.apache.shiro.session.mgt.DefaultSessionKey;
 import org.apache.shiro.session.mgt.SimpleSession;
 import org.apache.shiro.session.mgt.eis.EnterpriseCacheSessionDAO;
@@ -203,13 +202,12 @@ class OidcSessionsTest
   }
 
   private Serializable open(final String userId, final String realm, final int ageMinutes) {
-    Serializable id = sessionManager.start(new DefaultSessionContext()).getId();
-    SimpleSession session = (SimpleSession) sessionManager.getSessionDAO().readSession(id);
-    session.setStartTimestamp(new Date(System.currentTimeMillis() - Duration.ofMinutes(ageMinutes).toMillis()));
+    SimpleSession session =
+        new SimpleSession(new Date(System.currentTimeMillis() - Duration.ofMinutes(ageMinutes).toMillis()));
+    session.touch();
     Optional.ofNullable(userId)
         .ifPresent(name -> session.setAttribute(PRINCIPALS_SESSION_KEY, new SimplePrincipalCollection(name, realm)));
-    sessionManager.getSessionDAO().update(session);
-    return id;
+    return sessionManager.getSessionDAO().create(session);
   }
 
   private boolean isOpen(final Serializable id) {

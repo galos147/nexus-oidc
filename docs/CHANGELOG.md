@@ -2,6 +2,15 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
+## 1.0.0-rc2 (not released yet)
+
+### Changed
+
+- Apache Shiro 3.0.2 instead of 2.2.1, and MyBatis 3.5.20 with OGNL 3.4.18, which fix known vulnerabilities. The format
+  of the stored data is the same.
+- The Docker image contains the security updates of its operating system, no `pebble`, and no setuid programs.
+- An image is published only if Trivy finds no critical or high vulnerability in it that has a fix.
+
 ## 1.0.0-rc1
 
 Based on Nexus Repository 3.98.1-01 (tag `release-3.98.1-01`).
