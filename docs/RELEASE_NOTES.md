@@ -1,7 +1,13 @@
-# Release notes: 1.0.0-rc1
+# Release notes: 1.0.0-rc2
 
 A release candidate for trying out and for a controlled internal pilot. Based on Nexus Repository 3.98.1-01; the Maven
 version stays the same. Install it as described in [INSTALLATION.md](INSTALLATION.md).
+
+## New since 1.0.0-rc1
+
+Known vulnerabilities in Shiro, OGNL and the operating system of the Docker image are fixed; see the
+[changelog](CHANGELOG.md). Nothing changes for users, and the data of 1.0.0-rc1 can be used as it is. Its image is no
+longer offered.
 
 ## What it does
 

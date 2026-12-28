@@ -25,6 +25,24 @@ UI, and download tokens for the users who sign in that way.
 - [Release notes](docs/RELEASE_NOTES.md), [changelog](docs/CHANGELOG.md), [test report](docs/TEST_REPORT.md)
 - [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [licences](docs/THIRD_PARTY.md)
 
+## Docker image
+
+```shell
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc2
+docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc2
+```
+
+Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](docs/DOCKER.md).
+
+## New in 1.0.0-rc2
+
+- Apache Shiro 3.0.2, MyBatis 3.5.20 and OGNL 3.4.18, which fix known vulnerabilities. Data of 1.0.0-rc1 can be used as it is.
+- The image contains the security updates of its operating system and runs with a read-only file system and without
+  Linux capabilities. On 2026-12-28 Trivy found no critical or high vulnerability in it.
+- An image is published only if Trivy finds no critical or high vulnerability in it that has a fix.
+
+## Build
+
 To build this fork, follow [docs/INSTALLATION.md](docs/INSTALLATION.md). The text below is upstream's.
 
 # Sonatype Nexus Repository Core
