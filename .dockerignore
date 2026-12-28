@@ -1,4 +1,5 @@
 .git
+.github
 .yarn
 **/node_modules
 **/target

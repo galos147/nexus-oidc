@@ -37,6 +37,12 @@ RUN --mount=type=secret,id=ca \
     cp -r public/selfhosted/assemblies/nexus-repository-core/target/assembly /nexus
 
 FROM eclipse-temurin:25-jre
+# Security updates that the base image does not have yet. Not needed here: pebble, a service manager of the base image, and
+# the right of programs such as su to run as root.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* /usr/bin/pebble /var/lib/pebble \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
 RUN groupadd -r -g 200 nexus \
     && useradd -r -u 200 -g nexus -d /nexus-data -s /usr/sbin/nologin nexus \
     && install -d -o nexus -g nexus /nexus-data
