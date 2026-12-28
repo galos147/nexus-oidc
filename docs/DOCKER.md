@@ -34,7 +34,7 @@ docker compose -f docker/compose.yml up -d
 docker compose -f docker/compose.yml exec nexus cat /nexus-data/admin.password
 ```
 
-Open <http://localhost:8081>, sign in as `admin` with that password, and set up single sign-on as described in
+Open <http://localhost:8081>, log in as `admin` with that password, and set up single sign-on as described in
 [INSTALLATION.md](INSTALLATION.md#try-single-sign-on). Ports 8081 and 8180 must be free. To stop it:
 
 ```shell
@@ -94,7 +94,7 @@ Stop Nexus, back up `/nexus-data`, and start the new image with the same volume.
 
 ## Tested
 
-On 2026-12-26 with Docker 29 on Windows, amd64: the build from source; sign-in, roles, tokens and disabling with the test
+On 2026-12-26 with Docker 29 on Windows, amd64: the build from source; login, roles, tokens and disabling with the test
 Keycloak; an orderly stop, and the same data in a new container; a provider with a private certificate authority, trusted
 with the mounted certificate and refused without; the key file. Not tested: Kubernetes, arm64.
 

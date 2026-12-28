@@ -16,9 +16,9 @@ longer offered.
 
 ## What it does
 
-People sign in to Nexus with an OpenID Connect provider such as Keycloak. Administrators choose under
+People log in to Nexus with an OpenID Connect provider such as Keycloak. Administrators choose under
 *Security > Single Sign-On* which provider groups get which Nexus roles, and look after the accounts there. SSO users
-create a token for Maven, curl and other tools. Local users sign in as before.
+create a token for Maven, curl and other tools. Local users log in as before.
 
 SSO is off until an administrator enables it.
 
@@ -36,7 +36,7 @@ SSO is off until an administrator enables it.
 - The provider cannot end Nexus sessions (no back-channel logout).
 - Tested with Keycloak 26.8.4 and the H2 database. Other providers and PostgreSQL are untested.
 - SSO users cannot use actions that ask for the password again, such as showing the NuGet API key.
-- Usernames consist of ASCII letters, digits and `. _ @ + -`, and stay as they were at the first sign-in.
+- Usernames consist of ASCII letters, digits and `. _ @ + -`, and stay as they were at the first login.
 - After several wrong passwords Nexus blocks a username for a while, for tokens too.
 - The stock *Users* page can still disable the last local administrator. Diagnostics report it.
 - Holders of `nexus:users:update` can assign roles to SSO users through the stock users API, as to all users.

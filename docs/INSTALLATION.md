@@ -45,11 +45,11 @@ With Docker, start a Keycloak that is set up for tests:
 docker compose -f public/common/components/security/nexus-oauth2-plugin/src/test/keycloak/docker-compose.yml up -d
 ```
 
-It accepts Nexus on `http://localhost:8081` of the same computer. In Nexus, sign in as `admin`, then:
+It accepts Nexus on `http://localhost:8081` of the same computer. In Nexus, log in as `admin`, then:
 
 1. *Security > Single Sign-On > Group Mappings*: map `nexus-admins` to `nx-admin`.
 2. *Configuration*: issuer `http://localhost:8180/realms/nexus`, client ID `nexus`, client secret
    `nexus-development-secret`, redirect URI `http://localhost:8081/oidc/callback`. Test, enable, save.
-3. Sign out, and sign in with SSO as `alice`, password `alice-password`.
+3. Log out, and log in with SSO as `alice`, password `alice-password`.
 
 For real use, follow the [guide](../public/common/components/security/nexus-oauth2-plugin/README.md). It needs https.

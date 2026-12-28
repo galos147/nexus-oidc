@@ -13,11 +13,11 @@
 
 -->
 
-# Nexus Repository Core with OpenID Connect sign-in
+# Nexus Repository Core with OpenID Connect login
 
 This is an unofficial fork of [sonatype/nexus-public](https://github.com/sonatype/nexus-public) 3.98.1-01, neither made
-nor supported by Sonatype. It adds sign-in with an OpenID Connect provider such as Keycloak, administered in the Nexus
-UI, and access tokens for the users who sign in that way.
+nor supported by Sonatype. It adds login with an OpenID Connect provider such as Keycloak, administered in the Nexus
+UI, and access tokens for the users who log in that way.
 
 - [Guide for administrators and users](public/common/components/security/nexus-oauth2-plugin/README.md)
 - [Everything that was done, in one document](docs/PROJECT_REPORT.md)
@@ -36,6 +36,8 @@ Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](do
 
 ## New since 1.0.0-rc1
 
+- Shorter texts and a clearer layout on the pages of single sign-on. The download token is now called *access token*;
+  existing tokens keep working.
 - The client secret can be given in the environment variable `NEXUS_OIDC_CLIENT_SECRET`; 1.0.0-rc2 refused it.
 - Apache Shiro 3.0.2, MyBatis 3.5.20 and OGNL 3.4.18, which fix known vulnerabilities. Data of 1.0.0-rc1 can be used as it is.
 - The image contains the security updates of its operating system and runs with a read-only file system and without

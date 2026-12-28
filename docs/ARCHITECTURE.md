@@ -29,7 +29,7 @@ Maven, curl --Basic------> OidcRealm, for /repository only -> OidcTokens
 
 ## Who may do what
 
-`OidcRoles.of(account)` answers every question about access: sign-in, permissions, tokens, sweep and UI. It gives the
+`OidcRoles.of(account)` answers every question about access: login, permissions, tokens, sweep and UI. It gives the
 roles mapped from the account's groups, provided that SSO is on, the account is enabled, it belongs to the current
 issuer, and the roles exist. No roles means no access. Roles assigned to a user directly come on top through Nexus' own
 role mapping, but never let anybody in by themselves.
@@ -37,7 +37,7 @@ role mapping, but never let anybody in by themselves.
 ## Changing settings at runtime
 
 `OidcSettings` reads the stored row, or the properties while there is none. The servlet notices a changed configuration
-by identity, builds a new client and voids pending sign-ins. After each change, sessions without access are ended.
+by identity, builds a new client and voids pending logins. After each change, sessions without access are ended.
 
 ## REST API for the UI
 
@@ -50,7 +50,7 @@ Internal, below `/service/rest/internal/ui/`. All of `sso/` requires `nexus:*`; 
 | `sso/mappings`, `sso/mappings/preview` | GET, PUT; POST |
 | `sso/users`, `sso/users/{id}` | GET; GET, DELETE |
 | `sso/users/{id}/status`, `roles`, `sessions`, `token` | PUT; PUT; DELETE; DELETE |
-| `sso-token` | GET, POST, DELETE, always for the signed-in SSO user |
+| `sso-token` | GET, POST, DELETE, always for the logged-in SSO user |
 
 ## User interface
 
@@ -81,6 +81,6 @@ Assigned roles stay in Nexus' role mappings under source `OAuth2`, tokens in its
 | `security/pom.xml`, `components/pom.xml`, `nexus-repository-core/pom.xml` | Register the module |
 | `nexus-jetty-log` `NexusRepositoryRequestLog` | Drops parameters of `/oidc/callback` |
 | `nexus-logging` `MaskingMessageConverter` | Masks the same address in `nexus.log` |
-| `nexus-rapture` `NX/controller/User.js`, `NX/app/PluginStrings.js` | Sign-out continues at the provider; message instead of a password prompt |
+| `nexus-rapture` `NX/controller/User.js`, `NX/app/PluginStrings.js` | Logout continues at the provider; message instead of a password prompt |
 | `nexus-ui-plugin` `SsoLogin`, `LoginPageStrings`, `LoginAndUserMenu`, `settingsConfig` | Provider name on the button; menu entries |
 | `nexus-coreui-plugin` routes, route names, `UIStrings`, `SettingsSidebar`, directory pages, `App` | Register the pages |
