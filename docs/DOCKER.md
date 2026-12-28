@@ -2,6 +2,14 @@
 
 The `Dockerfile` builds Nexus from this source. Only Docker is needed, no Java or Maven.
 
+## Use the published image
+
+```shell
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc1
+```
+
+It is built for amd64. Use this name instead of `nexus-oidc:1.0.0-rc1` in the commands under [Run it](#run-it).
+
 ## Build
 
 ```shell
@@ -82,6 +90,9 @@ Keycloak; an orderly stop, and the same data in a new container; a provider with
 with the mounted certificate and refused without; the key file. Not tested: Kubernetes, arm64.
 
 ## Publishing the image
+
+Pushing a version tag, such as `v1.0.0-rc1`, to GitHub starts `.github/workflows/docker-image.yml`. It builds the image,
+checks that it starts, and publishes it at `ghcr.io` with the version as its tag. It is as public as the repository.
 
 A private registry is fine for your own use. Before offering the image to others, read about trademarks in
 [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -14,7 +14,7 @@ Based on Nexus Repository 3.98.1-01 (tag `release-3.98.1-01`).
 - Accounts that can be disabled, signed out, given roles and deleted; a history of the latest events of each.
 - Download tokens, with which SSO users work with Maven, curl and other tools.
 - Optional sign-out at the provider.
-- A Docker image, built from source.
+- A Docker image, built from source and published for each version tag.
 - Settings and mappings that change without a restart.
 
 ### Changed
