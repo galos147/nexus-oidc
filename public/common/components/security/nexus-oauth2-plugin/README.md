@@ -4,7 +4,7 @@ Native OpenID Connect (OIDC) sign-in for Nexus Repository: authorization code fl
 administered under *Security > Single Sign-On*. Tested with Keycloak 26.8.4.
 
 Contents: [Build and install](#build-and-install) · [Set up Keycloak](#set-up-keycloak) ·
-[Set up Nexus](#set-up-nexus) · [Users and roles](#users-and-roles) · [Download tokens](#download-tokens) ·
+[Set up Nexus](#set-up-nexus) · [Users and roles](#users-and-roles) · [Access tokens](#access-tokens) ·
 [Sessions and signing out](#sessions-and-signing-out) · [Troubleshooting](#troubleshooting) ·
 [Upgrade and rollback](#upgrade-and-rollback) · [Supported deployments](#supported-deployments) ·
 [Limitations](#limitations) · [Development](#development)
@@ -77,7 +77,7 @@ somebody saves in the UI; from then on only the stored settings count.
 | `nexus.oidc.groups-claim` | `groups` | Must be in the ID token |
 | `nexus.oidc.allowed-algorithms` | `RS256` | RSA and EC algorithms only, comma separated |
 | `nexus.oidc.session-lifetime-minutes` | `480` | See [Sessions](#sessions-and-signing-out) |
-| `nexus.oidc.token-lifetime-days` | `30` | `0` allows no download tokens |
+| `nexus.oidc.token-lifetime-days` | `30` | `0` allows no access tokens |
 | `nexus.oidc.provider-logout` | `false` | Also offer to sign out at the provider |
 
 With properties alone, activate the realm "OpenID Connect Realm" once under *Security > Realms*, and keep the local
@@ -98,7 +98,7 @@ select one for its identity, groups, permissions and recent events.
 
 | Action | Effect |
 |---|---|
-| Disable account | Sessions and download token stop at once; the person cannot sign in |
+| Disable account | Sessions and access token stop at once; the person cannot sign in |
 | End sessions | Signed out everywhere, may sign in again |
 | Delete account | Removes roles, token and history. Whoever still has a mapped group gets a new account at the next sign-in |
 
@@ -114,10 +114,10 @@ automatically.
    `nx-repository-view-maven2-maven-releases-read`.
 3. Map the provider groups to this role, and assign it to local users under *Security > Users*.
 
-## Download tokens
+## Access tokens
 
 SSO users have no password in Nexus. For Maven, curl, NuGet and other tools they create a token under
-*user menu > Download Token*, and use it with their username:
+*user menu > Access Token*, and use it with their username:
 
 ```shell
 curl -u bob -O https://nexus.example.com/repository/maven-releases/org/example/app/1.0/app-1.0.jar
@@ -147,11 +147,11 @@ Disable the account in Nexus as well, or choose a short lifetime.
 - Disabling or deleting an account, changing a mapping, or switching SSO off in Nexus acts on open sessions at once.
 - Being disabled or losing a group **at the provider** takes effect at the next sign-in or at the end of the session
   lifetime. To shut somebody out immediately, disable the account in Nexus too.
-- Signing out ends the Nexus session. With *Also offer to sign out at the provider*, the browser then goes to the
+- Signing out ends the Nexus session. With *Also log out of the provider*, the browser then goes to the
   provider, which asks whether to end its session as well. Without it, the next SSO sign-in may need no password.
 
 Actions that ask for a password again, such as showing the NuGet API key, are not available to SSO users: Nexus has no
-password to check. A message says so; download tokens serve the same purpose.
+password to check. A message says so; access tokens serve the same purpose.
 
 ## Troubleshooting
 
@@ -160,9 +160,9 @@ A failed sign-in shows a reference number. *Single Sign-On > Diagnostics* lists 
 
 | Symptom | Likely cause |
 |---|---|
-| "You have no access to this Nexus Repository" | No mapped group, account disabled, or the username belongs to somebody else; the reason is in the diagnostics |
+| "You do not have access to this Nexus Repository" | No mapped group, account disabled, or the username belongs to somebody else; the reason is in the diagnostics |
 | No groups arrive | The mapper is missing, does not add to the ID token, or uses another claim name |
-| "The sign-in took too long…" | More than five minutes at the provider, the back button, or Nexus was restarted meanwhile |
+| "The login expired…" | More than five minutes at the provider, the back button, or Nexus was restarted meanwhile |
 | Test says "names a different issuer" | Issuer differs, often by a trailing slash or by http/https |
 | Provider refuses the redirect URI | It must match in both places exactly |
 | No SSO button | SSO is off, its settings are invalid, or the realm "OpenID Connect Realm" is not active |

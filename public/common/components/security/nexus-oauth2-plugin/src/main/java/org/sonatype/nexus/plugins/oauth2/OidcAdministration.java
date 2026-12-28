@@ -107,7 +107,7 @@ class OidcAdministration
   void saveSettings(final OidcSettingsData update, @Nullable final String newSecret) {
     if (update.isEnabled() && !roles.hasLocalAdministrator()) {
       throw new InvalidSettingException(OidcConfiguration.ENABLED,
-          "needs an active local administrator, the way back in if the provider fails", false);
+          "requires an active local administrator", false);
     }
     OidcSettingsData before = settings.data();
     settings.save(update, newSecret == null ? null : newSecret.toCharArray());
@@ -229,7 +229,7 @@ class OidcAdministration
 
   void setEnabled(final String userId, final boolean enabled) throws UserNotFoundException {
     if (!enabled && isCurrentUser(userId)) {
-      throw new InvalidSettingException(OidcConfiguration.ENABLED, "cannot be switched off for your own account", false);
+      throw new InvalidSettingException(OidcConfiguration.ENABLED, "cannot be disabled for your own account", false);
     }
     if (!accounts.setEnabled(userId, enabled)) {
       throw new UserNotFoundException(userId);

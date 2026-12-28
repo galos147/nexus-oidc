@@ -528,8 +528,11 @@ export const adminRoutes = [
 
   {
     name: ADMIN.SECURITY.SSO.ROOT,
-    url: '/sso',
+    url: '/sso?tab',
     component: SingleSignOn,
+    params: {
+      tab: {value: null, squash: true, dynamic: true},
+    },
     data: {
       visibilityRequirements: {
         permissions: [Permissions.ADMIN],

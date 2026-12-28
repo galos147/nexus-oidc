@@ -14,6 +14,7 @@ import React from 'react';
 import {NxTable, NxTableBody, NxTableCell, NxTableHead, NxTableRow} from '@sonatype/react-shared-components';
 
 import UIStrings from '../../../../constants/UIStrings';
+import StatusTag from './StatusTag';
 
 const {SSO: {CHECKS: LABELS}} = UIStrings;
 
@@ -31,7 +32,9 @@ export default function ChecksTable({checks}) {
         {checks.map(({name, ok, message}) => (
           <NxTableRow key={name}>
             <NxTableCell>{LABELS[name] || name}</NxTableCell>
-            <NxTableCell>{ok ? LABELS.OK : <strong>{LABELS.PROBLEM}</strong>}</NxTableCell>
+            <NxTableCell>
+              <StatusTag kind={ok ? 'good' : 'bad'}>{ok ? LABELS.OK : LABELS.PROBLEM}</StatusTag>
+            </NxTableCell>
             <NxTableCell>{message}</NxTableCell>
           </NxTableRow>
         ))}

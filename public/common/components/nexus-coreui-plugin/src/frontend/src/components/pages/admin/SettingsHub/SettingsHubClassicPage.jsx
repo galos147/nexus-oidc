@@ -32,7 +32,7 @@ export default function SettingsHubClassicPage() {
         <DirectoryList.DirectoryListItem text="Roles" description="Define user permissions and access control" routeName={ADMIN.SECURITY.ROLES.LIST} />
         <DirectoryList.DirectoryListItem text="Privileges" description="Configure granular permission settings" routeName={ADMIN.SECURITY.PRIVILEGES.LIST} />
         <DirectoryList.DirectoryListItem text="Realms" description="Configure authentication sources and order" routeName={ADMIN.SECURITY.REALMS.ROOT} />
-        <DirectoryList.DirectoryListItem text="Single Sign-On" description="Sign in with OpenID Connect, and manage SSO users and their roles" routeName={ADMIN.SECURITY.SSO.ROOT} />
+        <DirectoryList.DirectoryListItem text="Single Sign-On" description="Configure OpenID Connect and manage SSO access" routeName={ADMIN.SECURITY.SSO.ROOT} />
         <DirectoryList.DirectoryListItem text="LDAP" description="Configure LDAP integration" routeName={ADMIN.SECURITY.LDAP.ROOT} params={{ itemId: null }} />
         <DirectoryList.DirectoryListItem text="SAML" description="Configure SAML single sign-on" routeName={ADMIN.SECURITY.SAML.ROOT} />
         <DirectoryList.DirectoryListItem text="OAuth2" description="Configure OAuth 2.0 authentication" routeName={ADMIN.SECURITY.OAUTH2.ROOT} />

@@ -10,7 +10,8 @@
  * of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
  * Eclipse Foundation. All other trademarks are the property of their respective owners.
  */
-import React, {useState} from 'react';
+import React from 'react';
+import {useCurrentStateAndParams, useRouter} from '@uirouter/react';
 import {NxTab, NxTabList, NxTabPanel, NxTabs} from '@sonatype/react-shared-components';
 import {ContentBody, Page, PageHeader, PageTitle, Section} from '@sonatype/nexus-ui-plugin';
 
@@ -24,9 +25,15 @@ import './SingleSignOn.scss';
 
 const {SSO: {MENU, TABS}} = UIStrings;
 
+// as they are in the address of the page
+const TAB_IDS = ['configuration', 'users', 'mappings', 'diagnostics'];
+
 /** Serves both user interfaces. */
 export default function SingleSignOn() {
-  const [tab, setTab] = useState(0);
+  const router = useRouter();
+  const {params} = useCurrentStateAndParams();
+  const tab = Math.max(0, TAB_IDS.indexOf(params.tab));
+  const setTab = (index) => router.stateService.go('.', {tab: TAB_IDS[index]});
 
   return (
     <Page className="nxrm-sso">

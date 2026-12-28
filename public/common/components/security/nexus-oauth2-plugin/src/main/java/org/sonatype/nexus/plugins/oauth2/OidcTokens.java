@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Download tokens: what an OIDC user gives to Maven, curl and the like in place of a password. Each account has at
+ * Access tokens: what an OIDC user gives to Maven, curl and the like in place of a password. Each account has at
  * most one. It carries the permissions of its owner, stops working with the account, and expires, because Nexus does
  * not hear of it when the provider disables somebody.
  */

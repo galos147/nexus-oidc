@@ -54,17 +54,17 @@ class OidcLoginException
   private static class Advice
   {
     static final String UNAVAILABLE =
-        "Single sign-on is not available at the moment. Try again later, or sign in with a local account.";
+        "Single sign-on is currently unavailable. Try again later or log in with a local account.";
 
-    static final String FAILED = "Single sign-on could not be completed.";
+    static final String FAILED = "Single sign-on failed.";
 
-    static final String CANCELLED = "The sign-in was cancelled.";
+    static final String CANCELLED = "The login was cancelled.";
 
     static final String EXPIRED =
-        "The sign-in took too long, was already completed, or was started in another browser.";
+        "The login expired, was already completed or was started in another browser.";
 
     static final String NO_ACCESS =
-        "You have no access to this Nexus Repository. Ask its administrator, and give them the reference below.";
+        "You do not have access to this Nexus Repository. Contact your administrator and provide the reference below.";
   }
 
   private final Reason reason;

@@ -101,14 +101,24 @@ export default function DownloadToken() {
                 {data.created ? <>
                   <NxButton
                       type="button"
-                      onClick={() => setPending({title: LABELS.REVOKE, warning: LABELS.REVOKE_WARNING, run: revoke})}
+                      onClick={() => setPending({
+                        title: LABELS.REVOKE,
+                        warning: LABELS.REVOKE_WARNING,
+                        confirm: LABELS.CONFIRM_REVOKE,
+                        run: revoke
+                      })}
                   >
                     {LABELS.REVOKE}
                   </NxButton>
                   <NxButton
                       type="button"
                       variant="primary"
-                      onClick={() => setPending({title: LABELS.REPLACE, warning: LABELS.REPLACE_WARNING, run: create})}
+                      onClick={() => setPending({
+                        title: LABELS.REPLACE,
+                        warning: LABELS.REPLACE_WARNING,
+                        confirm: LABELS.CONFIRM_REPLACE,
+                        run: create
+                      })}
                   >
                     {LABELS.REPLACE}
                   </NxButton>
@@ -121,7 +131,7 @@ export default function DownloadToken() {
             <ConfirmModal
                 title={pending.title}
                 warning={pending.warning}
-                confirm={LABELS.CONFIRM}
+                confirm={pending.confirm}
                 cancel={LABELS.CANCEL}
                 onConfirm={pending.run}
                 onCancel={() => setPending(null)}

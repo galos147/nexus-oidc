@@ -24,7 +24,7 @@
 | Unauthorised administration | `nexus:*` on every operation, anti-CSRF token | `SsoAdministrationResourceTest.everyOperationTakesAnAdministrator`, `SsoAdministrationIT.onlyAdministratorsGetIn`, `otherSitesCannotUseAnAdministratorsSession` |
 | Administrator rights given by mistake | Preview and confirmation for every role that leads to them | `OidcPrivilegedRolesTest`, `OidcAdministrationTest`, `SsoAdministrationIT.rolesThatRunScriptsNeedConfirmation` |
 | Client secret read back or sent elsewhere | Never returned; a new issuer needs a new secret; the connection test sends none | `SsoAdministrationResourceTest`, `OidcSettingsTest`, `SsoAdministrationIT.settingsAreSavedWithoutEverShowingTheSecret` |
-| Stolen download token | Repositories only, expires, revocable, bound to username and account | `OidcTokensTest`, `SsoAdministrationIT.aTokenDownloadsAndDoesNothingElse` |
+| Stolen access token | Repositories only, expires, revocable, bound to username and account | `OidcTokensTest`, `SsoAdministrationIT.aTokenDownloadsAndDoesNothingElse` |
 | Lockout | Enabling needs an active local administrator; nobody disables or deletes themselves | `OidcAdministrationTest` |
 | Finding out why an account is refused | One message for every lack of access | `OidcServletTest.everyLackOfAccessLooksTheSame` |
 | Redirect after logout to another site | Only the configured address is used, and the provider checks it | `OidcServletTest.logoutEndsTheSessionAtTheProviderToo` |
@@ -41,8 +41,8 @@ login cookie would need `SameSite=None`. Both protections are worth more than th
 | Account deleted in Nexus | Sessions end at once. The person can return if the provider still lets them in |
 | User refused at a later login (no group left) | All their sessions end at once |
 | User disabled, or removed from a group, in Keycloak | **Not immediate.** Nexus learns of it at the next login; open sessions end at the maximum lifetime (default 8 hours) |
-| Account disabled, mapping changed, or SSO switched off in Nexus | Sessions and download tokens stop at once |
-| User disabled in Keycloak only | **Download token works until it expires** (default 30 days) |
+| Account disabled, mapping changed, or SSO switched off in Nexus | Sessions and access tokens stop at once |
+| User disabled in Keycloak only | **Access token works until it expires** (default 30 days) |
 
 To shut someone out at once: disable the account in Nexus, and disable them at the provider.
 

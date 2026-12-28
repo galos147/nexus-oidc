@@ -21,7 +21,7 @@ import {
   NxWarningAlert
 } from '@sonatype/react-shared-components';
 
-export default function ConfirmModal({title, warning, confirm, cancel, error, onConfirm, onCancel}) {
+export default function ConfirmModal({title, warning, confirm, isDestructive, cancel, error, onConfirm, onCancel}) {
   return (
     <NxModal variant="narrow" onCancel={onCancel} aria-labelledby="sso-confirm-title">
       <NxModal.Header>
@@ -34,7 +34,7 @@ export default function ConfirmModal({title, warning, confirm, cancel, error, on
         {error && <NxErrorAlert>{error}</NxErrorAlert>}
         <NxButtonBar>
           <NxButton type="button" onClick={onCancel}>{cancel}</NxButton>
-          <NxButton type="button" variant="primary" onClick={onConfirm}>{confirm}</NxButton>
+          <NxButton type="button" variant={isDestructive ? 'error' : 'primary'} onClick={onConfirm}>{confirm}</NxButton>
         </NxButtonBar>
       </NxFooter>
     </NxModal>

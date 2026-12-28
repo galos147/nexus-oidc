@@ -26,11 +26,14 @@ import {
 
 import UIStrings from '../../../../constants/UIStrings';
 import SsoUserDetails from './SsoUserDetails';
-import {formatTime, ssoApi, useLoaded} from './ssoApi';
+import StatusTag from './StatusTag';
+import {STATUS_KINDS, formatTime, ssoApi, useLoaded} from './ssoApi';
 
 const {SSO: {USERS: LABELS, NEVER}} = UIStrings;
-const {COLUMNS} = LABELS;
+const {COLUMNS: {USERNAME, EMAIL, ROLES, STATUS, LAST_LOGIN}} = LABELS;
 
+// everything else is on the page of the user
+const COLUMNS = [USERNAME, EMAIL, ROLES, STATUS, LAST_LOGIN];
 const PAGE_SIZE = 25;
 const NO_FILTER = {search: '', status: '', role: '', issuer: ''};
 
@@ -83,7 +86,7 @@ export default function SsoUsers() {
       <NxTable>
         <NxTableHead>
           <NxTableRow>
-            {Object.values(COLUMNS).map((column) => <NxTableCell key={column}>{column}</NxTableCell>)}
+            {COLUMNS.map((column) => <NxTableCell key={column}>{column}</NxTableCell>)}
             <NxTableCell chevron />
           </NxTableRow>
         </NxTableHead>
@@ -92,13 +95,11 @@ export default function SsoUsers() {
             <NxTableRow key={user.userId} isClickable onClick={() => setSelected(user.userId)}>
               <NxTableCell>{user.userId}</NxTableCell>
               <NxTableCell>{user.email}</NxTableCell>
-              <NxTableCell>{user.issuer}</NxTableCell>
-              <NxTableCell>{user.subject}</NxTableCell>
               <NxTableCell>{user.roles.join(', ')}</NxTableCell>
-              <NxTableCell>{user.groups.join(', ')}</NxTableCell>
-              <NxTableCell>{LABELS.STATUS[user.status]}</NxTableCell>
+              <NxTableCell>
+                <StatusTag kind={STATUS_KINDS[user.status]}>{LABELS.STATUS[user.status]}</StatusTag>
+              </NxTableCell>
               <NxTableCell>{formatTime(user.lastLogin) ?? NEVER}</NxTableCell>
-              <NxTableCell>{formatTime(user.created)}</NxTableCell>
               <NxTableCell chevron />
             </NxTableRow>
           ))}

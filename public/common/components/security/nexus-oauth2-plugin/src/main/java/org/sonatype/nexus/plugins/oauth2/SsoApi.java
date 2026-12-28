@@ -152,7 +152,7 @@ public final class SsoApi
   {
   }
 
-  /** @param tokenExpires {@code null} without a working download token */
+  /** @param tokenExpires {@code null} without a working access token */
   public record UserDetails(
       UserSummary user,
       Set<String> groupRoles,

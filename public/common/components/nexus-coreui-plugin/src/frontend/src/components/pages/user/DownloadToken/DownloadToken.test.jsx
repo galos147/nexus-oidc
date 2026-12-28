@@ -56,15 +56,15 @@ describe('DownloadToken', () => {
   });
 
   it.each([
-    [LABELS.REPLACE, () => Axios.post],
-    [LABELS.REVOKE, () => Axios.delete]
-  ])('asks before "%s"', async (name, request) => {
+    [LABELS.REPLACE, LABELS.CONFIRM_REPLACE, () => Axios.post],
+    [LABELS.REVOKE, LABELS.CONFIRM_REVOKE, () => Axios.delete]
+  ])('asks before "%s"', async (name, confirm, request) => {
     Axios.get.mockResolvedValue({data: EXISTING});
     render(<DownloadToken />);
     await click(name);
     expect(request()).not.toHaveBeenCalled();
 
-    await click(LABELS.CONFIRM);
+    await click(confirm);
     await waitFor(() => expect(request()).toHaveBeenCalledWith(URL));
   });
 

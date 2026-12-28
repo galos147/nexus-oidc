@@ -111,23 +111,23 @@ class OidcDiagnostics
   List<Check> run() {
     List<Check> checks = new ArrayList<>();
     checks.add(check("localLogin", realmManager.isRealmEnabled(OidcSafeguards.LOCAL_REALM),
-        "Local login is active", "Local login is switched off, so there is no way back in if the provider fails"));
+        "Local login is active", "Local login is disabled. Nobody can log in if the provider fails."));
     checks.add(check("localAdministrator", roles.hasLocalAdministrator(),
-        "There is an active local administrator",
-        "No active local user has administrator rights, so there is no way back in if the provider fails"));
+        "A local administrator is active",
+        "No local administrator is active. Nobody can manage Nexus Repository if the provider fails."));
 
     Optional<OidcConfiguration> configuration = settings.get();
     if (configuration.isEmpty()) {
       checks.add(new Check("settings", false,
-          settings.isEnabled() ? "Not usable: " + settings.problem() : "Single sign-on is switched off"));
+          settings.isEnabled() ? "Invalid settings: " + settings.problem() : "Single sign-on is disabled"));
       return checks;
     }
     checks.add(new Check("settings", true, "Settings are complete"));
     checks.add(check("realm", realmManager.isRealmEnabled(OidcRealm.NAME),
-        "The OpenID Connect realm is active", "The OpenID Connect realm is not active, so nobody can sign in"));
+        "The OpenID Connect realm is active", "The OpenID Connect realm is not active. SSO users cannot log in."));
     checks.add(check("mappings",
         configuration.get().groupRoles().values().stream().anyMatch(mapped -> !roles.existing(mapped).isEmpty()),
-        "At least one group is mapped to a role", "No group is mapped to an existing role, so nobody can sign in"));
+        "At least one group is mapped to a role", "No group is mapped to an existing role. SSO users cannot log in."));
     checks.addAll(clientFactory.create(configuration.get()).check());
     return checks;
   }

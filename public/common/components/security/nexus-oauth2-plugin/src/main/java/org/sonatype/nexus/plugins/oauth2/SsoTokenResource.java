@@ -36,7 +36,7 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static java.util.Objects.requireNonNull;
 
 /**
- * Lets SSO users manage their own download token. There is no way to name another user.
+ * Lets SSO users manage their own access token. There is no way to name another user.
  */
 @Component
 @ConditionalOnOidcAvailable
@@ -110,7 +110,7 @@ public class SsoTokenResource
   }
 
   private static WebApplicationMessageException forbidden() {
-    return new WebApplicationMessageException(Status.FORBIDDEN, "\"Download tokens are not available to this user\"",
+    return new WebApplicationMessageException(Status.FORBIDDEN, "\"Access tokens are not available to this user\"",
         APPLICATION_JSON);
   }
 }

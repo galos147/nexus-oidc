@@ -20,7 +20,7 @@ separate administration application, local sign-in unchanged, and a way for SSO 
 **For users**
 
 - The sign-in page has a button "Continue with <provider>" beside the local username and password form.
-- SSO users have no password in Nexus. They create a **download token** in the user menu, and use it with their username
+- SSO users have no password in Nexus. They create an **access token** in the user menu, and use it with their username
   in Maven, curl and other tools.
 - Clear messages when a sign-in is cancelled, has expired or is refused, with a reference number for the administrator.
 - Signing out ends the Nexus session and, if the administrator wants it, offers to sign out at the provider too.
@@ -59,7 +59,7 @@ separate administration application, local sign-in unchanged, and a way for SSO 
 - A person is recognised by issuer and subject, never by email or username. An SSO user can never take the name of a
   local user, and accounts are never linked automatically.
 
-## 5. Download tokens
+## 5. Access tokens
 
 - One per user, 48 random bytes, prefix `nxsso_`, shown once. Lifetime 30 days by default, 0 to 365.
 - Opens `/repository/` only, with the owner's permissions. Not the UI, not the REST API.
@@ -82,7 +82,7 @@ About 13 000 added lines including tests and documents, without the generated `y
 | Settings in the database, secret encrypted by Nexus | `OidcSettings`, `OidcConfiguration` |
 | Accounts and permissions | `OidcAccounts`, `OidcRoles`, `OidcRealm`, `OidcUserManager` |
 | Session limit and revocation | `OidcSessions`, `OidcSafeguards` |
-| Download tokens | `OidcTokens`, `SsoTokenResource` |
+| Access tokens | `OidcTokens`, `SsoTokenResource` |
 | Administration, REST API, audit | `OidcAdministration`, `SsoAdministrationResource`, `OidcDiagnostics`, `OidcAudit` |
 
 New database tables: `oidc_settings`, `oidc_identity`, `oidc_event`.
@@ -127,7 +127,7 @@ with an unreachable provider was checked by script, not by an automated test. De
 
 ## 9. Limitations and remaining risks
 
-- **Somebody disabled at the provider only** keeps an open session for up to 8 hours and a download token for up to
+- **Somebody disabled at the provider only** keeps an open session for up to 8 hours and an access token for up to
   30 days. Both limits can be shortened. To shut somebody out at once, disable the account in Nexus as well.
 - One Nexus node with server-side sessions. With JWT sessions the feature stays off.
 - Tested with Keycloak 26.8.4, the H2 database and Windows only.

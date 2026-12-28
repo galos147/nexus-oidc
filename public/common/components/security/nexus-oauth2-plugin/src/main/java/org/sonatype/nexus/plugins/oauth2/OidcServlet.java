@@ -64,8 +64,8 @@ class OidcServlet
 
   private static final String ERROR_PAGE = """
       <!DOCTYPE html>
-      <html lang="en"><head><title>Sign-in failed</title></head>
-      <body><h1>Sign-in failed</h1>
+      <html lang="en"><head><title>Login failed</title></head>
+      <body><h1>Login failed</h1>
       <p>%s</p>
       <p>Reference: %s</p>
       <p><a href="login">Try again</a></p>

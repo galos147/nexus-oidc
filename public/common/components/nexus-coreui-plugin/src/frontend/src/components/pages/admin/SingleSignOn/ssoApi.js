@@ -71,4 +71,7 @@ export function useLoaded(fetch) {
   return {...state, reload, setData};
 }
 
+/** What a StatusTag shows for the status of a user. */
+export const STATUS_KINDS = {active: 'good', disabled: 'bad'};
+
 export const formatTime = (time) => time ? new Date(time).toLocaleString() : null;

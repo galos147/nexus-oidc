@@ -109,3 +109,17 @@ These tools examined 1.0.0-rc2:
 | OWASP ZAP, active scan of the REST API as an administrator, stopped after 12 minutes | reports of SQL injection and path traversal, judged to be false: the answers do not depend on the attack |
 
 ZAP did not examine the UI as a signed-in user. It was while preparing it that the defect with the client secret was found.
+
+# Pages of single sign-on (for 1.0.0-rc4)
+
+2026-12-28, in Linux containers on Docker 29.
+
+| What | Result |
+|---|---|
+| UI tests of `nexus-coreui-plugin` | 2149 passed, 3 skipped |
+| UI tests of the user menu and the settings pages in `nexus-ui-plugin` | 113 passed |
+| `nexus-oauth2-plugin` | 284 passed |
+| End to end with Keycloak (`KeycloakLoginIT`, `SsoAdministrationIT`) | 32 passed |
+| In Chrome, both user interfaces | sign-in, all tabs, the connection test, the token page and the warning about unsaved changes work |
+
+The alignment of some buttons was changed after the UI tests, and checked in Chrome only.

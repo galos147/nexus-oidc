@@ -10,7 +10,7 @@
  * of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
  * Eclipse Foundation. All other trademarks are the property of their respective owners.
  */
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   NxButton,
   NxButtonBar,
@@ -41,28 +41,91 @@ const load = () => Promise.all([ssoApi.mappings(), ssoApi.roles()])
 
 const list = (items) => items.join(', ') || NONE;
 
-/** First the group and its roles, then what that would change, and only then can it be saved. */
-function MappingModal({mapping, roles, onSaved, onCancel}) {
-  const [group, setGroup] = useState(mapping.group);
-  const [selected, setSelected] = useState(new Set(mapping.roles));
-  const [preview, setPreview] = useState(null);
+/** Runs one request at a time, and keeps what the server says is wrong. */
+function useAttempt() {
   const [error, setError] = useState(null);
   const [isBusy, setBusy] = useState(false);
-
   const attempt = (request, onDone) => {
     setBusy(true);
     setError(null);
     request.then(onDone, (e) => setError(problemOf(e))).finally(() => setBusy(false));
   };
-  const review = () => attempt(ssoApi.previewMapping(group.trim(), [...selected]), setPreview);
-  const save = () => attempt(ssoApi.saveMapping(group.trim(), [...selected], preview.needsConfirmation), onSaved);
+  return {attempt, error, isBusy};
+}
 
-  const isRemoval = selected.size === 0;
+/** Who gains or loses what. */
+function Effect({preview}) {
+  return <>
+    {preview.needsConfirmation && <NxWarningAlert>{PRIVILEGED.WARNING}</NxWarningAlert>}
+    {preview.affectsYou && <NxWarningAlert>{LABELS.AFFECTS_YOU}</NxWarningAlert>}
+    <NxTable>
+      <NxTableHead>
+        <NxTableRow>
+          <NxTableCell>{UIStrings.SSO.USERS.COLUMNS.USERNAME}</NxTableCell>
+          <NxTableCell>{LABELS.GAINS}</NxTableCell>
+          <NxTableCell>{LABELS.LOSES}</NxTableCell>
+        </NxTableRow>
+      </NxTableHead>
+      <NxTableBody emptyMessage={LABELS.NOBODY}>
+        {preview.users.map(({userId, gains, loses, losesAccess}) => (
+          <NxTableRow key={userId}>
+            <NxTableCell>{userId}</NxTableCell>
+            <NxTableCell>{list(gains)}</NxTableCell>
+            <NxTableCell>{losesAccess ? <strong>{LABELS.LOSES_ACCESS}</strong> : list(loses)}</NxTableCell>
+          </NxTableRow>
+        ))}
+      </NxTableBody>
+    </NxTable>
+    <NxP>{LABELS.REVIEW_NOTE}</NxP>
+  </>;
+}
+
+function RemoveModal({group, onSaved, onCancel}) {
+  const [preview, setPreview] = useState(null);
+  const {attempt, error, isBusy} = useAttempt();
+
+  useEffect(() => attempt(ssoApi.previewMapping(group, []), setPreview), [group]);
+
+  const remove = () => attempt(ssoApi.saveMapping(group, [], preview.needsConfirmation), onSaved);
 
   return (
     <NxModal onCancel={onCancel} aria-labelledby="sso-mapping-title">
       <NxModal.Header>
-        <NxH2 id="sso-mapping-title">{preview ? LABELS.REVIEW_TITLE : LABELS.EDIT_TITLE}</NxH2>
+        <NxH2 id="sso-mapping-title">{LABELS.REMOVE_TITLE}</NxH2>
+      </NxModal.Header>
+      <NxModal.Content>
+        <NxP>{LABELS.GROUP}: <strong>{group}</strong></NxP>
+        {preview && <Effect preview={preview} />}
+      </NxModal.Content>
+      <NxFooter>
+        {error && <NxErrorAlert>{error}</NxErrorAlert>}
+        <NxButtonBar>
+          <NxButton type="button" onClick={onCancel}>{CANCEL}</NxButton>
+          <NxButton type="button" variant="error" disabled={isBusy || !preview} onClick={remove}>
+            {LABELS.REMOVE_BUTTON}
+          </NxButton>
+        </NxButtonBar>
+      </NxFooter>
+    </NxModal>
+  );
+}
+
+/** First the group and its roles, then what that would change, and only then can it be saved. */
+function MappingModal({mapping, roles, onSaved, onCancel}) {
+  const [group, setGroup] = useState(mapping.group);
+  const [selected, setSelected] = useState(new Set(mapping.roles));
+  const [preview, setPreview] = useState(null);
+  const {attempt, error, isBusy} = useAttempt();
+
+  const review = () => attempt(ssoApi.previewMapping(group.trim(), [...selected]), setPreview);
+  const save = () => attempt(ssoApi.saveMapping(group.trim(), [...selected], preview.needsConfirmation), onSaved);
+
+  return (
+    <NxModal onCancel={onCancel} aria-labelledby="sso-mapping-title">
+      <NxModal.Header>
+        <NxH2 id="sso-mapping-title">
+          {preview ? LABELS.REVIEW_TITLE : mapping.group ? LABELS.EDIT_TITLE : LABELS.ADD_TITLE}
+        </NxH2>
       </NxModal.Header>
       <NxModal.Content>
         {!preview && <>
@@ -80,28 +143,8 @@ function MappingModal({mapping, roles, onSaved, onCancel}) {
         </>}
         {preview && <>
           <NxP>{group}: {list([...selected])}</NxP>
-          {preview.needsConfirmation && <NxWarningAlert>{PRIVILEGED.WARNING}</NxWarningAlert>}
-          {preview.affectsYou && <NxWarningAlert>{LABELS.AFFECTS_YOU}</NxWarningAlert>}
           {preview.replaces.length > 0 && <NxP>{LABELS.REPLACES(list(preview.replaces))}</NxP>}
-          <NxP>{LABELS.REVIEW_NOTE}</NxP>
-          <NxTable>
-            <NxTableHead>
-              <NxTableRow>
-                <NxTableCell>{UIStrings.SSO.USERS.COLUMNS.USERNAME}</NxTableCell>
-                <NxTableCell>{LABELS.GAINS}</NxTableCell>
-                <NxTableCell>{LABELS.LOSES}</NxTableCell>
-              </NxTableRow>
-            </NxTableHead>
-            <NxTableBody emptyMessage={LABELS.NOBODY}>
-              {preview.users.map(({userId, gains, loses, losesAccess}) => (
-                <NxTableRow key={userId}>
-                  <NxTableCell>{userId}</NxTableCell>
-                  <NxTableCell>{list(gains)}</NxTableCell>
-                  <NxTableCell>{losesAccess ? <strong>{LABELS.LOSES_ACCESS}</strong> : list(loses)}</NxTableCell>
-                </NxTableRow>
-              ))}
-            </NxTableBody>
-          </NxTable>
+          <Effect preview={preview} />
         </>}
       </NxModal.Content>
       <NxFooter>
@@ -110,12 +153,12 @@ function MappingModal({mapping, roles, onSaved, onCancel}) {
           <NxButton type="button" onClick={onCancel}>{CANCEL}</NxButton>
           {preview
               ? <NxButton type="button" variant="primary" disabled={isBusy} onClick={save}>
-                  {isRemoval ? LABELS.REMOVE_BUTTON : LABELS.SAVE}
+                  {LABELS.SAVE}
                 </NxButton>
               : <NxButton
                     type="button"
                     variant="primary"
-                    disabled={isBusy || !group.trim() || (isRemoval && !mapping.group)}
+                    disabled={isBusy || !group.trim() || selected.size === 0}
                     onClick={review}
                 >
                   {LABELS.REVIEW}
@@ -130,9 +173,11 @@ function MappingModal({mapping, roles, onSaved, onCancel}) {
 export default function SsoMappings() {
   const {isLoading, data, error, reload, setData} = useLoaded(load);
   const [edited, setEdited] = useState(null);
+  const [removed, setRemoved] = useState(null);
 
   const onSaved = (mappings) => {
     setEdited(null);
+    setRemoved(null);
     setData({...data, mappings});
   };
   const describe = ({id, exists, privileged}) =>
@@ -169,15 +214,15 @@ export default function SsoMappings() {
                         aria-label={LABELS.EDIT(group)}
                         onClick={() => setEdited({group, roles: existing})}
                     >
-                      Edit
+                      {LABELS.EDIT_BUTTON}
                     </NxButton>
                     <NxButton
                         type="button"
                         variant="tertiary"
                         aria-label={LABELS.REMOVE(group)}
-                        onClick={() => setEdited({group, roles: []})}
+                        onClick={() => setRemoved(group)}
                     >
-                      Remove
+                      {LABELS.REMOVE_BUTTON}
                     </NxButton>
                   </NxTableCell>
                 </NxTableRow>
@@ -188,6 +233,7 @@ export default function SsoMappings() {
         {edited &&
           <MappingModal mapping={edited} roles={data.roles} onSaved={onSaved} onCancel={() => setEdited(null)} />
         }
+        {removed && <RemoveModal group={removed} onSaved={onSaved} onCancel={() => setRemoved(null)} />}
       </>}
     </NxLoadWrapper>
   );

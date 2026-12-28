@@ -135,7 +135,7 @@ Ext.define('NX.app.PluginStrings', {
     User_Controller_Authenticate_Mask: 'Authenticate&hellip;',
     User_View_Authenticate_Submit_Button: 'Authenticate',
     User_Retrieving_Mask: 'Retrieving authentication token&hellip;',
-    User_Sso_No_Password_Message: 'This action asks for your password, but you signed in with single sign-on and have none in Nexus. For Maven, NuGet, curl and other tools, use a download token from your user menu.',
+    User_Sso_No_Password_Message: 'This action requires a password, which SSO accounts do not have. For Maven, NuGet, curl and other clients, create an access token in your user menu.',
     Authenticate_Cancel_Button: '@Button_Cancel',
 
     // Expiry modal

@@ -15,27 +15,28 @@ import {faKey} from '@fortawesome/free-solid-svg-icons';
 export default {
   DOWNLOAD_TOKEN: {
     MENU: {
-      text: 'Download Token',
-      description: 'Use repositories from Maven, curl and other tools without a password',
+      text: 'Access Token',
+      description: 'Credentials for Maven, curl and other clients',
       icon: faKey
     },
-    INSTRUCTIONS: 'You signed in with single sign-on, so you have no password in Nexus Repository. Give your tools this token instead, together with your username. It opens repositories with the permissions you have, and nothing else.',
-    NONE: 'You have no valid token.',
-    VALID: (created, expires) => `Your token was created on ${created} and is valid until ${expires}.`,
-    NOT_ALLOWED: 'Your administrator does not allow download tokens.',
+    INSTRUCTIONS: 'Use this token with your username instead of a password. It has your repository permissions.',
+    NONE: 'No active token',
+    VALID: (created, expires) => `Created ${created}. Expires ${expires}.`,
+    NOT_ALLOWED: 'Access tokens are disabled by your administrator.',
     CREATE: 'Create Token',
     REPLACE: 'Replace Token',
     REVOKE: 'Revoke Token',
-    REPLACE_WARNING: 'Tools that use your current token will stop working until you give them the new one.',
-    REVOKE_WARNING: 'Tools that use your current token will stop working.',
-    CONFIRM: 'Confirm',
+    REPLACE_WARNING: 'Clients that use the current token will stop working until you update them.',
+    REVOKE_WARNING: 'Clients that use this token will stop working.',
+    CONFIRM_REPLACE: 'Replace',
+    CONFIRM_REVOKE: 'Revoke',
     CANCEL: 'Cancel',
     CLOSE: 'Close',
-    NEW: 'Your New Token',
-    ONCE: 'Copy the token now. It cannot be shown again.',
+    NEW: 'New Access Token',
+    ONCE: "Copy this token now. You won't see it again.",
     USERNAME: 'Username',
     TOKEN: 'Token',
-    MAVEN: 'Server in Maven settings.xml',
-    CURL: 'Download with curl, which asks for the token'
+    MAVEN: 'Maven settings.xml',
+    CURL: 'curl (prompts for the token)'
   }
 };

@@ -251,7 +251,7 @@ export default function LoginAndUserMenu({
         {isUserDownloadTokenEnabled && (
           <DropdownMenu.Item asChild>
             <a href={userDownloadTokenHref} className="nxrm-internal-link">
-              <Text size="2" color="gray">Download Token</Text>
+              <Text size="2" color="gray">Access Token</Text>
             </a>
           </DropdownMenu.Item>
         )}

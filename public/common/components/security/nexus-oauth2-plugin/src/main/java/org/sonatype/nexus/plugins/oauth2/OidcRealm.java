@@ -104,18 +104,18 @@ class OidcRealm
   }
 
   /**
-   * Download tokens open repository content and nothing else. They end up in configuration files, so they must be worth
+   * Access tokens open repository content and nothing else. They end up in configuration files, so they must be worth
    * less than the session they were made in: no user interface, no REST API, no confirming of a password.
    */
   private AuthenticationInfo authenticateDownload(final UsernamePasswordToken token) {
     if (!REPOSITORIES.equals(request.get().getServletPath())
         // Shiro would store the user in a session that exists already
         || SecurityUtils.getSubject().getSession(false) != null) {
-      throw new IncorrectCredentialsException("Download tokens only give access to repository content");
+      throw new IncorrectCredentialsException("Access tokens only give access to repository content");
     }
     return tokens.authenticate(token.getUsername(), token.getPassword())
         .map(userId -> new SimpleAuthenticationInfo(userId, token.getCredentials(), NAME))
-        .orElseThrow(() -> new IncorrectCredentialsException("Unknown or expired download token"));
+        .orElseThrow(() -> new IncorrectCredentialsException("Unknown or expired access token"));
   }
 
   /**

@@ -55,7 +55,7 @@ export const previewUserRoutes = [
         requiresUser: true,
         statesEnabled: [{key: 'ssoDownloadToken', defaultValue: false}],
       },
-      title: 'Download Token',
+      title: 'Access Token',
     },
   },
   {

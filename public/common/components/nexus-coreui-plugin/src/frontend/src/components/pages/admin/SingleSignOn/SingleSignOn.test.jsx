@@ -14,10 +14,12 @@ import React from 'react';
 import {render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Axios from 'axios';
+import {memoryLocationPlugin, servicesPlugin, UIRouter, UIRouterReact, UIView} from '@uirouter/react';
 import {ExtJS} from '@sonatype/nexus-ui-plugin';
 
 import UIStrings from '../../../../constants/UIStrings';
 import SingleSignOn from './SingleSignOn';
+import {adminRoutes} from '../../../../routerConfig/routes/adminRoutes';
 
 jest.mock('axios', () => ({
   ...jest.requireActual('axios'),
@@ -26,6 +28,8 @@ jest.mock('axios', () => ({
   post: jest.fn(),
   delete: jest.fn()
 }));
+
+jest.mock('swagger-ui-react', () => jest.fn().mockReturnValue(null));
 
 const {SSO: LABELS} = UIStrings;
 const SSO = '/service/rest/internal/ui/sso';
@@ -84,6 +88,7 @@ const refusal = (id, message) => ({response: {status: 400, data: [{id, message}]
 
 describe('SingleSignOn', () => {
   let answers;
+  let router;
 
   beforeEach(() => {
     jest.spyOn(ExtJS, 'setDirtyStatus').mockImplementation(() => {});
@@ -105,18 +110,46 @@ describe('SingleSignOn', () => {
     Axios.get.mockImplementation((url) => Promise.resolve({data: answers[url]}));
   });
 
+  /** Opens an address, as the browser does. */
+  const visit = async (url) => {
+    const {url: pattern, params} = adminRoutes.find(({name}) => name === 'admin.security.sso');
+    router = new UIRouterReact();
+    router.plugin(servicesPlugin);
+    router.plugin(memoryLocationPlugin);
+    router.stateRegistry.register({name: 'sso', url: pattern, params, component: SingleSignOn});
+    router.urlService.url(url);
+    render(<UIRouter router={router}><UIView /></UIRouter>);
+    await screen.findByRole('tablist');
+  };
+  // the component repeats the text in a hidden element
+  const tabOf = (name) => screen.getByRole('tab', {name: new RegExp(name)});
   const open = async (tab) => {
-    render(<SingleSignOn />);
-    userEvent.click(screen.getByRole('tab', {name: new RegExp(tab)}));
+    await visit('/sso');
+    userEvent.click(tabOf(tab));
+    await waitFor(() => expect(tabOf(tab)).toHaveAttribute('aria-selected', 'true'));
   };
   const field = (label) => screen.getByLabelText(label, {exact: false});
   const button = (name) => screen.getByRole('button', {name});
   const dialog = () => within(screen.getByRole('dialog'));
 
+  it('keeps the tab in the address', async () => {
+    await open(LABELS.TABS.MAPPINGS);
+    expect(router.urlService.url()).toBe('/sso?tab=mappings');
+  });
+
+  it.each([
+    ['/sso?tab=users', LABELS.TABS.USERS],
+    ['/sso', LABELS.TABS.CONFIGURATION],
+    ['/sso?tab=unknown', LABELS.TABS.CONFIGURATION]
+  ])('%s opens %s', async (url, tab) => {
+    await visit(url);
+    expect(tabOf(tab)).toHaveAttribute('aria-selected', 'true');
+  });
+
   describe('configuration', () => {
     const secret = () => document.querySelector('input[type=password]');
     const loaded = async () => {
-      render(<SingleSignOn />);
+      await visit('/sso');
       await screen.findByDisplayValue('https://idp.example.com');
     };
 
@@ -147,7 +180,7 @@ describe('SingleSignOn', () => {
 
     it('does not enable an incomplete configuration', async () => {
       answers[`${SSO}/settings`] = {...SETTINGS, enabled: false, issuer: '', clientSecretSet: false, stored: false};
-      render(<SingleSignOn />);
+      await visit('/sso');
       const enable = await screen.findByRole('checkbox', {name: LABELS.CONFIGURATION.ENABLED.CHECKBOX});
 
       userEvent.click(enable);
@@ -166,13 +199,41 @@ describe('SingleSignOn', () => {
       expect(await screen.findByText('Must use https')).toBeInTheDocument();
     });
 
+    it('opens the advanced settings when one of them is refused', async () => {
+      Axios.put.mockRejectedValue(refusal('scopes', 'Must contain openid'));
+      await loaded();
+      const advanced = () => screen.getByText(LABELS.CONFIGURATION.ADVANCED).closest('details');
+      const toggle = () => userEvent.click(screen.getByText(LABELS.CONFIGURATION.ADVANCED));
+      toggle();
+      userEvent.type(screen.getByDisplayValue(SETTINGS.scopes), ' x');
+      toggle();
+      expect(advanced()).not.toHaveAttribute('open');
+
+      userEvent.click(button('Save'));
+
+      expect(await screen.findByText('Must contain openid')).toBeInTheDocument();
+      expect(advanced()).toHaveAttribute('open');
+    });
+
+    it('says that the connection works, until the settings change', async () => {
+      Axios.post.mockResolvedValue({data: [{name: 'issuer', ok: true, message: 'fine'}]});
+      await loaded();
+
+      userEvent.click(button(LABELS.CONFIGURATION.TEST));
+      expect(await screen.findByText(LABELS.CONFIGURATION.TEST_PASSED)).toBeInTheDocument();
+
+      userEvent.type(screen.getByDisplayValue(SETTINGS.issuer), '/other');
+      expect(screen.queryByText(LABELS.CONFIGURATION.TEST_PASSED)).not.toBeInTheDocument();
+    });
+
     it('tests what is in the form without saving it', async () => {
       Axios.post.mockResolvedValue({data: [{name: 'issuer', ok: false, message: 'another issuer'}]});
       await loaded();
 
       userEvent.click(button(LABELS.CONFIGURATION.TEST));
 
-      expect(await screen.findByText('another issuer')).toBeInTheDocument();
+      expect(await screen.findByText('Issuer: another issuer')).toBeInTheDocument();
+      expect(screen.getByText(LABELS.CONFIGURATION.TEST_FAILED)).toBeInTheDocument();
       expect(Axios.post).toHaveBeenCalledWith(`${SSO}/settings/test`, expect.objectContaining({clientId: 'nexus'}));
       expect(Axios.put).not.toHaveBeenCalled();
     });
@@ -189,9 +250,18 @@ describe('SingleSignOn', () => {
       await open(LABELS.TABS.USERS);
 
       const row = within((await screen.findByRole('cell', {name: 'alice'})).closest('tr'));
-      ['alice@example.com', 'subj\u20261234', 'dev, reader', 'devs', 'Active', 'Never']
+      ['alice@example.com', 'dev, reader', 'Active', 'Never']
           .forEach((text) => expect(row.getByText(text)).toBeInTheDocument());
       expect(screen.getByText('60 users')).toBeInTheDocument();
+    });
+
+    it('shows the rest on the page of the user', async () => {
+      await openAlice();
+      ['https://idp.example.com', 'subj\u20261234', 'devs'].forEach((text) => expect(screen.getByText(text)).toBeInTheDocument());
+
+      userEvent.click(tabOf(LABELS.USER.TABS.ACTIVITY));
+      expect(screen.getByRole('cell', {name: 'Login'})).toBeInTheDocument();
+      expect(screen.getByRole('cell', {name: 'alice/127.0.0.1'})).toBeInTheDocument();
     });
 
     it('searches, filters and pages on the server', async () => {
@@ -215,21 +285,21 @@ describe('SingleSignOn', () => {
 
       userEvent.click(button(LABELS.USER.DISABLE));
       expect(Axios.put).not.toHaveBeenCalled();
-      userEvent.click(dialog().getByRole('button', {name: LABELS.CONFIRM}));
+      userEvent.click(dialog().getByRole('button', {name: LABELS.USER.CONFIRM_DISABLE}));
 
       expect(await screen.findByRole('button', {name: LABELS.USER.ENABLE})).toBeInTheDocument();
       expect(Axios.put).toHaveBeenCalledWith(`${SSO}/users/alice/status`, {enabled: false});
     });
 
     it.each([
-      [LABELS.USER.END_SESSIONS, 'sessions'],
-      [LABELS.USER.REVOKE_TOKEN, 'token']
-    ])('%s after confirmation', async (name, path) => {
+      [LABELS.USER.END_SESSIONS, 'sessions', LABELS.USER.CONFIRM_END_SESSIONS],
+      [LABELS.USER.REVOKE_TOKEN, 'token', LABELS.USER.CONFIRM_REVOKE]
+    ])('%s after confirmation', async (name, path, confirm) => {
       Axios.delete.mockResolvedValue({data: {...DETAILS, sessions: 0, tokenExpires: null}});
       await openAlice();
 
       userEvent.click(button(name));
-      userEvent.click(dialog().getByRole('button', {name: LABELS.CONFIRM}));
+      userEvent.click(dialog().getByRole('button', {name: confirm}));
 
       await waitFor(() => expect(button(name)).toBeDisabled());
       expect(Axios.delete).toHaveBeenCalledWith(`${SSO}/users/alice/${path}`);
@@ -239,6 +309,7 @@ describe('SingleSignOn', () => {
       Axios.put.mockRejectedValueOnce(refusal('confirmed', 'Must be confirmed'));
       Axios.put.mockResolvedValueOnce({data: {...DETAILS, assignedRoles: ['nx-admin', 'reader']}});
       await openAlice();
+      userEvent.click(tabOf(LABELS.USER.TABS.ROLES));
 
       const available = within(screen.getByRole('group', {name: LABELS.USER.AVAILABLE}));
       userEvent.click(available.getByText('nx-admin'));
@@ -266,8 +337,8 @@ describe('SingleSignOn', () => {
     it('marks roles that no longer exist or give administrator rights', async () => {
       await open(LABELS.TABS.MAPPINGS);
 
-      expect(await screen.findByText('nx-admin (administrator rights)')).toBeInTheDocument();
-      expect(screen.getByText('dev, old (no longer exists)')).toBeInTheDocument();
+      expect(await screen.findByText('nx-admin (administrator)')).toBeInTheDocument();
+      expect(screen.getByText('dev, old (deleted)')).toBeInTheDocument();
     });
 
     it('shows the effect before a mapping can be saved', async () => {
@@ -293,19 +364,24 @@ describe('SingleSignOn', () => {
           {group: 'ops', roles: ['nx-admin'], confirmed: true}));
     });
 
-    it('warns those who would lose their own access by removing a mapping', async () => {
+    it('shows who loses access before a mapping is removed', async () => {
       Axios.post.mockResolvedValue({data: {
         replaces: ['nx-admin'], privilegedRoles: ['nx-admin'], needsConfirmation: true, affectsYou: true,
         users: [{userId: 'root', gains: [], loses: ['nx-admin'], losesAccess: true}]
       }});
+      Axios.put.mockResolvedValue({data: []});
       await open(LABELS.TABS.MAPPINGS);
 
       userEvent.click(await screen.findByRole('button', {name: LABELS.MAPPINGS.REMOVE('admins')}));
-      userEvent.click(dialog().getByRole('button', {name: LABELS.MAPPINGS.REVIEW}));
-
       expect(await dialog().findByText(LABELS.MAPPINGS.AFFECTS_YOU)).toBeInTheDocument();
       expect(dialog().getByText(LABELS.MAPPINGS.LOSES_ACCESS)).toBeInTheDocument();
       expect(Axios.post).toHaveBeenCalledWith(`${SSO}/mappings/preview`, {group: 'admins', roles: []});
+      expect(Axios.put).not.toHaveBeenCalled();
+
+      userEvent.click(dialog().getByRole('button', {name: LABELS.MAPPINGS.REMOVE_BUTTON}));
+      await waitFor(() => expect(Axios.put).toHaveBeenCalledWith(`${SSO}/mappings`,
+          {group: 'admins', roles: [], confirmed: true}));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
   });
 

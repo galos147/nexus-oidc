@@ -695,8 +695,11 @@ export const previewAdminRoutes = [
   },
   {
     name: 'preview.admin.security.sso',
-    url: '/sso',
+    url: '/sso?tab',
     component: SingleSignOn,
+    params: {
+      tab: {value: null, squash: true, dynamic: true},
+    },
     data: {
       title: 'Single Sign-On',
       visibilityRequirements: {

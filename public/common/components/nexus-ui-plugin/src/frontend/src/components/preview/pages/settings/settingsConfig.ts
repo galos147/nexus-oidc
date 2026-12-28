@@ -229,7 +229,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
         id: 'sso',
         path: 'security/sso',
         label: 'Single Sign-On',
-        description: 'Sign in with OpenID Connect, and manage SSO users and their roles',
+        description: 'Configure OpenID Connect and manage SSO access',
         searchTerms: ['oidc', 'openid connect', 'keycloak', 'group mapping'],
         cloudExcluded: true,
         visibilityRequirements: {

@@ -220,15 +220,15 @@ describe('LoginAndUserMenu', () => {
       expect(screen.getByRole('menuitem', {name: /user token/i})).toBeInTheDocument();
     });
 
-    it('shows Download Token only when its route is visible', () => {
+    it('shows Access Token only when its route is visible', () => {
       mockVisibilityByRoute = {[ROUTES.userDownloadToken]: true};
       const {unmount} = renderMenu();
-      expect(screen.getByRole('menuitem', {name: /download token/i})).toHaveAttribute('href', '#user.download-token');
+      expect(screen.getByRole('menuitem', {name: /access token/i})).toHaveAttribute('href', '#user.download-token');
       unmount();
 
       mockVisibilityByRoute = {};
       renderMenu();
-      expect(screen.queryByRole('menuitem', {name: /download token/i})).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', {name: /access token/i})).not.toBeInTheDocument();
     });
 
     it('hides NuGet API Key when its route is not visible', () => {

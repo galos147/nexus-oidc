@@ -301,7 +301,7 @@ public final class OidcConfiguration
     return sessionLifetime;
   }
 
-  /** How long a download token works; zero when users may not have any. */
+  /** How long an access token works; zero when users may not have any. */
   Duration tokenLifetime() {
     return tokenLifetime;
   }

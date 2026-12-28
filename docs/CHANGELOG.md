@@ -2,6 +2,19 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
+## 1.0.0-rc4
+
+### Changed
+
+- What SSO users give to Maven, curl and other tools is called *access token* instead of *download token*: it can also
+  upload, if its owner may. Existing tokens, their format and the address of the page stay the same.
+- Shorter and clearer texts on all pages of single sign-on and in the messages after a failed login.
+- *Configuration* is divided into sections, with scopes and signature algorithms under *Advanced*. Testing the connection
+  gives one clear answer.
+- *Users* shows the five most important columns; the page of a user has the tabs *Overview*, *Roles* and *Activity*.
+- Removing a group mapping shows at once who loses access. Buttons that confirm something say what they do.
+- Status and check results are coloured, and the address of the page contains the open tab.
+
 ## 1.0.0-rc3
 
 ### Fixed

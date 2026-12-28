@@ -17,7 +17,7 @@
 
 This is an unofficial fork of [sonatype/nexus-public](https://github.com/sonatype/nexus-public) 3.98.1-01, neither made
 nor supported by Sonatype. It adds sign-in with an OpenID Connect provider such as Keycloak, administered in the Nexus
-UI, and download tokens for the users who sign in that way.
+UI, and access tokens for the users who sign in that way.
 
 - [Guide for administrators and users](public/common/components/security/nexus-oauth2-plugin/README.md)
 - [Everything that was done, in one document](docs/PROJECT_REPORT.md)
@@ -28,8 +28,8 @@ UI, and download tokens for the users who sign in that way.
 ## Docker image
 
 ```shell
-docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc3
-docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc3
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc4
+docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc4
 ```
 
 Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](docs/DOCKER.md).

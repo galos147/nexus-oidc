@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Administers single sign-on, and uses download tokens, while users are signed in through Keycloak.
+ * Administers single sign-on, and uses access tokens, while users are signed in through Keycloak.
  */
 class SsoAdministrationIT
     extends KeycloakTestSupport

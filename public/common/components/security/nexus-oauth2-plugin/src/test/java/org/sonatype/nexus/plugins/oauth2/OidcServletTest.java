@@ -350,7 +350,7 @@ class OidcServletTest
   void anExpiredLoginSaysSo() throws Exception {
     Exchange answer = get("/callback", Map.of("code", List.of("c"), "state", List.of("s")), null);
 
-    assertThat(answer.body.toString()).contains("took too long", "href=\"login\"");
+    assertThat(answer.body.toString()).contains("The login expired", "href=\"login\"");
   }
 
   @Test
