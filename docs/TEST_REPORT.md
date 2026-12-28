@@ -87,3 +87,25 @@ the Docker image (see [DOCKER.md](DOCKER.md)), load, many users at once, upgrade
 - By script, with data created by 1.0.0-rc1: passwords, downloads, uploads, anonymous access, sign-in and sign-out in the
   UI, permissions in the UI, and the removal of a role, which takes effect at once.
 - With the options for fewer rights in [DOCKER.md](DOCKER.md) the image starts, and sign-in, upload and download work.
+
+# Client secret from the environment, and further security tools (for 1.0.0-rc3)
+
+2026-12-28, in Linux containers on Docker 29. Only the reading of the client secret changed since 1.0.0-rc2.
+
+| What | Result |
+|---|---|
+| `nexus-oauth2-plugin` | 284 passed |
+| End to end with Keycloak (`KeycloakLoginIT`, `SsoAdministrationIT`) | 32 passed |
+| Image with the secret in `NEXUS_OIDC_CLIENT_SECRET`, by script | a local user and an SSO user are signed in at the same time, each with their own session; signing one out leaves the other |
+
+These tools examined 1.0.0-rc2:
+
+| Tool | Result |
+|---|---|
+| Gitleaks, all files and the commits of this fork | no secret in the files of this fork; the matches in upstream's files are mostly examples and test data |
+| Grype, image | no critical or high, 64 medium, 6 low; the two said to have a fix are fixed in the installed `gnu-coreutils` |
+| Dockle, image | two notes: no signature, no `HEALTHCHECK` |
+| OWASP ZAP, active scan of the sign-in endpoints and the UI without signing in | nothing high; medium: the content security policy of the UI, which is upstream's |
+| OWASP ZAP, active scan of the REST API as an administrator, stopped after 12 minutes | reports of SQL injection and path traversal, judged to be false: the answers do not depend on the attack |
+
+ZAP did not examine the UI as a signed-in user. It was while preparing it that the defect with the client secret was found.

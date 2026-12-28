@@ -174,7 +174,9 @@ public final class OidcConfiguration
   }
 
   static String readSecret(final UnaryOperator<String> properties) {
-    if (!isBlank(properties.apply(CLIENT_SECRET))) {
+    String property = properties.apply(CLIENT_SECRET);
+    // Spring offers the environment variable under the name of the property too
+    if (!isBlank(property) && !property.equals(properties.apply(CLIENT_SECRET_ENV))) {
       throw invalid(CLIENT_SECRET, "is not supported; use " + CLIENT_SECRET_FILE + " or " + CLIENT_SECRET_ENV);
     }
     String file = properties.apply(CLIENT_SECRET_FILE);

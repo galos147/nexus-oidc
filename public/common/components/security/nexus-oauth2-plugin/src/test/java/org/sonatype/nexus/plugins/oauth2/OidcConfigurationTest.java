@@ -24,6 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -91,9 +93,30 @@ class OidcConfigurationTest
 
   @Test
   void refusesASecretStoredAsAPlainProperty() {
+    properties.put("nexus.oidc.client-secret", "another-value");
+
+    assertInvalid("nexus.oidc.client-secret-file");
+  }
+
+  @Test
+  void refusesASecretStoredAsAPlainPropertyAlone() {
+    properties.remove("NEXUS_OIDC_CLIENT_SECRET");
     properties.put("nexus.oidc.client-secret", SECRET);
 
     assertInvalid("nexus.oidc.client-secret-file");
+  }
+
+  /** Spring finds the variable under the name of the refused property as well. */
+  @Test
+  void readsTheSecretFromARealEnvironmentVariable() {
+    StandardEnvironment environment = new StandardEnvironment();
+    environment.getPropertySources()
+        .replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+            new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                Map.of("NEXUS_OIDC_CLIENT_SECRET", SECRET)));
+    assertThat(environment.getProperty("nexus.oidc.client-secret")).isEqualTo(SECRET);
+
+    assertThat(OidcConfiguration.readSecret(environment::getProperty)).isEqualTo(SECRET);
   }
 
   @ParameterizedTest

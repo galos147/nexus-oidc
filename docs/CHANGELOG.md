@@ -2,6 +2,13 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
+## 1.0.0-rc3
+
+### Fixed
+
+- The client secret can be given in the environment variable `NEXUS_OIDC_CLIENT_SECRET`, as documented. It was refused,
+  and single sign-on stayed off.
+
 ## 1.0.0-rc2
 
 ### Changed

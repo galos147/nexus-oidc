@@ -29,7 +29,7 @@ services:
     volumes:
       - ../public/common/components/security/nexus-oauth2-plugin/src/test/keycloak/nexus-realm.json:/opt/keycloak/data/import/nexus-realm.json:ro
   nexus:
-    image: nexus-oidc:1.0.0-rc2
+    image: nexus-oidc:1.0.0-rc3
     build: ..
     # "localhost:8180" must be Keycloak for Nexus as it is for the browser
     network_mode: service:keycloak
