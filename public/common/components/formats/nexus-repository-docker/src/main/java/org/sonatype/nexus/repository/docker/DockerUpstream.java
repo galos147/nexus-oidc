@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
 import org.sonatype.nexus.repository.httpclient.HttpClientFacet;
+import org.sonatype.nexus.repository.httpclient.OutboundRequestMetricRecorder;
 import org.sonatype.nexus.repository.httpclient.RemoteBlockedIOException;
+import org.sonatype.nexus.repository.types.ProxyType;
 import org.sonatype.nexus.validation.ssrf.AntiSsrfService;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -43,9 +45,11 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.Configurable;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.methods.RequestBuilder;
+import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.client.utils.HttpClientUtils;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.client.utils.URIUtils;
+import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.protocol.HttpContext;
 
 import static java.util.Objects.requireNonNull;
@@ -92,28 +96,28 @@ class DockerUpstream
    * @param image name of the image at the registry, for which a token is needed
    * @return the final response, which the caller has to close
    */
-  HttpResponse execute(final HttpUriRequest request, final String image, final HttpContext context)
-      throws IOException
-  {
+  HttpResponse execute(final HttpUriRequest request, final String image) throws IOException {
+    if (!isRegistry(request.getURI())) {
+      throw new IOException("The address does not belong to the registry");
+    }
     String fixedToken = http.getBearerToken();
     String token = fixedToken != null ? fixedToken : cachedToken(image);
-    HttpResponse response = send(request, request.getURI(), token, true, context);
+    HttpResponse response = send(request, request.getURI(), token, true);
     if (response.getStatusLine().getStatusCode() == 401 && fixedToken == null) {
       Optional<Map<String, String>> challenge = challenge(response);
       if (challenge.isPresent()) {
         HttpClientUtils.closeQuietly(response);
-        token = requestToken(challenge.get(), image, context);
-        response = send(request, request.getURI(), token, true, context);
+        token = requestToken(challenge.get(), image);
+        response = send(request, request.getURI(), token, true);
       }
     }
-    return followRedirects(request, response, token, context);
+    return followRedirects(request, response, token);
   }
 
   private HttpResponse followRedirects(
       final HttpUriRequest request,
       final HttpResponse first,
-      final String token,
-      final HttpContext context) throws IOException
+      final String token) throws IOException
   {
     HttpResponse response = first;
     URI uri = request.getURI();
@@ -125,7 +129,7 @@ class DockerUpstream
       }
       uri = resolve(uri, location.getValue());
       boolean same = isRegistry(uri);
-      response = send(request, uri, same ? token : null, same, context);
+      response = send(request, uri, same ? token : null, same);
     }
     return response;
   }
@@ -134,20 +138,17 @@ class DockerUpstream
       final HttpUriRequest request,
       final URI uri,
       @Nullable final String token,
-      final boolean mayAuthenticate,
-      final HttpContext context) throws IOException
+      final boolean mayAuthenticate) throws IOException
   {
     RequestBuilder builder = RequestBuilder.copy(request).setUri(uri);
     if (token != null) {
       builder.setHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
-    return execute(builder, mayAuthenticate, context);
+    return execute(builder, mayAuthenticate);
   }
 
-  private HttpResponse execute(
-      final RequestBuilder request,
-      final boolean mayAuthenticate,
-      final HttpContext context) throws IOException
+  /** @param mayAuthenticate whether the request is for the registry itself, which is the only one to get the password */
+  private HttpResponse execute(final RequestBuilder request, final boolean mayAuthenticate) throws IOException
   {
     HttpClient client = http.getHttpClient();
     RequestConfig defaults = client instanceof Configurable configurable ? configurable.getConfig() : null;
@@ -164,7 +165,18 @@ class DockerUpstream
     catch (ValidationException e) {
       throw new RemoteBlockedIOException("Access to " + request.getUri().getHost() + " blocked: " + e.getMessage());
     }
-    return client.execute(request.build(), context);
+    return client.execute(request.build(), context(mayAuthenticate));
+  }
+
+  /** Always a new one, as the client keeps in it how it has logged in, and would do the same at the next host. */
+  private static HttpContext context(final boolean mayAuthenticate) {
+    HttpClientContext context = HttpClientContext.create();
+    context.setAttribute(OutboundRequestMetricRecorder.CONTEXT_FORMAT, DockerFormat.NAME);
+    context.setAttribute(OutboundRequestMetricRecorder.CONTEXT_REPOSITORY_TYPE, ProxyType.NAME);
+    if (!mayAuthenticate) {
+      context.setCredentialsProvider(new BasicCredentialsProvider());
+    }
+    return context;
   }
 
   @Nullable
@@ -173,8 +185,7 @@ class DockerUpstream
     return token != null && token.expires().isAfter(Instant.now()) ? token.value() : null;
   }
 
-  private String requestToken(final Map<String, String> challenge, final String image, final HttpContext context)
-      throws IOException
+  private String requestToken(final Map<String, String> challenge, final String image) throws IOException
   {
     URI uri = resolve(registry, challenge.getOrDefault("realm", ""));
     RequestBuilder request = RequestBuilder.get(addParameters(uri, challenge, image));
@@ -184,7 +195,7 @@ class DockerUpstream
     }
     HttpResponse response;
     try {
-      response = execute(request, false, context);
+      response = execute(request, false);
     }
     catch (RemoteBlockedIOException e) {
       throw e;
@@ -247,7 +258,7 @@ class DockerUpstream
   }
 
   /** @return the address, unless it would lead from an encrypted connection to one that is not */
-  private URI resolve(final URI base, final String address) throws IOException {
+  URI resolve(final URI base, final String address) throws IOException {
     URI uri;
     try {
       uri = base.resolve(address);

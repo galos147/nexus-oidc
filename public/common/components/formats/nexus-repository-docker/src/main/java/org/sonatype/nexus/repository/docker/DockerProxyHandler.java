@@ -76,9 +76,15 @@ class DockerProxyHandler
   private static Response content(final Context context, final DockerProxyFacet proxy, final DockerPath path) {
     Code unknown = path.kind() == Kind.BLOB ? Code.BLOB_UNKNOWN : Code.MANIFEST_UNKNOWN;
     try {
-      Content content = path.kind() == Kind.BLOB && HEAD.equals(context.getRequest().getAction())
-          ? proxy.describeBlob(context).orElse(null)
-          : proxy.get(context);
+      Content content;
+      if (path.kind() == Kind.MANIFEST) {
+        content = proxy.get(context);
+      }
+      else {
+        content = HEAD.equals(context.getRequest().getAction())
+            ? proxy.describeBlob(context).orElse(null)
+            : proxy.getBlob(context);
+      }
       if (content != null) {
         return DockerResponses.ok(content, digest(content, path));
       }

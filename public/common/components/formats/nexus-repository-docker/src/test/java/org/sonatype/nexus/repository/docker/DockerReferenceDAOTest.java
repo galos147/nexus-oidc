@@ -26,6 +26,7 @@ import org.junit.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.sonatype.nexus.datastore.api.DataStoreManager.DEFAULT_DATASTORE_NAME;
 import static org.sonatype.nexus.repository.docker.DockerReferenceStore.UPLOAD;
+import static org.sonatype.nexus.repository.docker.DockerReferenceStore.UPSTREAM;
 
 public class DockerReferenceDAOTest
 {
@@ -74,6 +75,15 @@ public class DockerReferenceDAOTest
 
     references.deleteOwner(1, "app", MANIFEST);
     assertThat(references.isUsed(1, LAYER)).isFalse();
+  }
+
+  @Test
+  public void whatUpstreamGivesOutIsNotUsedByAManifest() {
+    references.put(1, "app", LAYER, UPSTREAM);
+
+    assertThat(references.isLinkedBy(1, "app", LAYER, UPSTREAM)).isTrue();
+    assertThat(references.isLinkedBy(1, "app", LAYER, UPLOAD)).isFalse();
+    assertThat(references.isUsedByManifest(1, "app", LAYER)).isFalse();
   }
 
   @Test

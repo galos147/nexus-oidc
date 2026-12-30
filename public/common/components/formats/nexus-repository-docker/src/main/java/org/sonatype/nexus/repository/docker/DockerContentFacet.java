@@ -35,6 +35,7 @@ import org.sonatype.nexus.repository.content.facet.ContentFacetSupport;
 import org.sonatype.nexus.repository.content.fluent.FluentAsset;
 import org.sonatype.nexus.repository.content.maintenance.ContentMaintenanceFacet;
 import org.sonatype.nexus.repository.content.store.FormatStoreManager;
+import org.sonatype.nexus.repository.types.ProxyType;
 import org.sonatype.nexus.repository.view.Content;
 import org.sonatype.nexus.repository.view.ContentTypes;
 import org.sonatype.nexus.repository.view.payloads.BytesPayload;
@@ -86,6 +87,8 @@ public class DockerContentFacet
 
   private boolean latestMayChange;
 
+  private boolean proxy;
+
   @Autowired
   DockerContentFacet(@Qualifier(DockerFormat.NAME) final FormatStoreManager stores) {
     super(stores);
@@ -95,6 +98,7 @@ public class DockerContentFacet
   @Override
   protected void doConfigure(final Configuration configuration) throws Exception {
     super.doConfigure(configuration);
+    proxy = ProxyType.NAME.equals(getRepository().getType().getValue());
     references = stores.formatStore(stores().contentStoreName, DockerReferenceDAO.class);
     latestMayChange = Boolean.TRUE.equals(configuration.attributes(STORAGE).get(LATEST_POLICY));
   }
@@ -116,9 +120,27 @@ public class DockerContentFacet
     return assets().path(DockerPath.manifest(image, reference)).find().filter(Asset::hasBlob);
   }
 
-  /** @return the blob, provided that this image has a reference to it */
+  /**
+   * In a proxy, a manifest does not suffice as a reference: nobody here has checked whether its author has access to
+   * what it names, so the other registry has to confirm it.
+   *
+   * @return the blob, provided that this image has a reference to it
+   */
   Optional<FluentAsset> blob(final String image, final String digest) {
-    return references.isLinked(contentRepositoryId(), image, digest) ? storedBlob(digest) : Optional.empty();
+    boolean linked = proxy
+        ? references.isGivenOutUpstream(contentRepositoryId(), image, digest)
+        : references.isLinked(contentRepositoryId(), image, digest);
+    return linked ? storedBlob(digest) : Optional.empty();
+  }
+
+  /** Whether the content is here, be it for this image or for others. */
+  boolean isStored(final String digest) {
+    return storedBlob(digest).isPresent();
+  }
+
+  /** Remembers that the other registry gives out this blob for the image. */
+  void confirmBlob(final String image, final String digest) {
+    references.putUpstream(contentRepositoryId(), image, digest);
   }
 
   private Optional<FluentAsset> storedBlob(final String digest) {
@@ -140,7 +162,12 @@ public class DockerContentFacet
       digest.verify(blob.getHashes());
       usage.readLock().lock();
       try {
-        references.putUpload(contentRepositoryId(), image, digest.toString());
+        if (proxy) {
+          references.putUpstream(contentRepositoryId(), image, digest.toString());
+        }
+        else {
+          references.putUpload(contentRepositoryId(), image, digest.toString());
+        }
         return storedBlob(digest.toString()).orElseGet(
             () -> assets().path(DockerPath.storedBlob(digest.toString())).kind(KIND_BLOB).blob(blob).save());
       }
@@ -168,7 +195,9 @@ public class DockerContentFacet
     DockerDigest digest = digest(reference, content);
     usage.readLock().lock();
     try {
-      references.putManifest(contentRepositoryId(), image, digest.toString(), references(image, manifest));
+      Set<String> digests = new HashSet<>(manifest.requiredContent());
+      digests.addAll(manifest.foreignBlobs());
+      references.putManifest(contentRepositoryId(), image, digest.toString(), digests);
       FluentAsset asset =
           saveManifest(image, digest.toString(), KIND_MANIFEST, digest, manifest, content).markAsCached(remote);
       if (!DockerDigest.isDigest(reference)) {

@@ -46,10 +46,15 @@
         WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image});
   </select>
 
+  <select id="isLinkedBy" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image} AND owner = #{owner});
+  </select>
+
   <select id="isUsedByManifest" resultType="boolean">
     SELECT EXISTS (SELECT 1 FROM docker_reference
         WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image}
-        AND owner &lt;&gt; 'upload');
+        AND owner NOT IN ('upload', 'upstream'));
   </select>
 
   <select id="isUsed" resultType="boolean">

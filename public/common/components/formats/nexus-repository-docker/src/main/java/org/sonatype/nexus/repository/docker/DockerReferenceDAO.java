@@ -20,7 +20,8 @@ import org.apache.ibatis.annotations.Param;
 
 /**
  * Which images use which content. The owner of a reference is the digest of the manifest that has it, or
- * {@link DockerReferenceStore#UPLOAD} for content that no manifest uses yet.
+ * {@link DockerReferenceStore#UPLOAD} for content that no manifest uses yet, or {@link DockerReferenceStore#UPSTREAM} for
+ * content that the registry behind a proxy gives out for this image.
  */
 public interface DockerReferenceDAO
     extends ContentDataAccess
@@ -36,6 +37,13 @@ public interface DockerReferenceDAO
       @Param("repositoryId") int repositoryId,
       @Param("image") String image,
       @Param("digest") String digest);
+
+  /** Whether the image has a reference to the content from this owner. */
+  boolean isLinkedBy(
+      @Param("repositoryId") int repositoryId,
+      @Param("image") String image,
+      @Param("digest") String digest,
+      @Param("owner") String owner);
 
   /** Whether a manifest of the image refers to the content. */
   boolean isUsedByManifest(

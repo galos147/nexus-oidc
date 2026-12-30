@@ -52,8 +52,6 @@ import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpHead;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.client.utils.HttpClientUtils;
-import org.apache.http.protocol.BasicHttpContext;
-import org.apache.http.protocol.HttpContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
@@ -201,7 +199,7 @@ public class DockerProxyFacet
     if (known != null) {
       HttpHead request = new HttpHead(getRemoteUrl().resolve(getUrl(context)));
       request.setHeader(HttpHeaders.ACCEPT, ACCEPTED);
-      HttpResponse response = upstream.execute(request, upstreamName(path(context).image()), httpContext());
+      HttpResponse response = upstream.execute(request, upstreamName(path(context).image()));
       HttpClientUtils.closeQuietly(response);
       mayThrowProxyServiceException(response);
       if (response.getStatusLine().getStatusCode() == 200
@@ -232,14 +230,7 @@ public class DockerProxyFacet
   protected HttpResponse execute(final Context context, final HttpClient client, final HttpRequestBase request)
       throws IOException
   {
-    HttpContext httpContext = httpContext();
-    HttpResponse response = upstream.execute(request, upstreamName(path(context).image()), httpContext);
-    context.setAttribute(HTTP_CONTEXT, httpContext);
-    return response;
-  }
-
-  private static HttpContext httpContext() {
-    return new BasicHttpContext();
+    return upstream.execute(request, upstreamName(path(context).image()));
   }
 
   /** The general rule also looks at the date, but a tag may well be set back to an older image. */
@@ -258,6 +249,18 @@ public class DockerProxyFacet
     super.mayThrowProxyServiceException(response);
   }
 
+  /** The protocol does not know responses that offer several addresses, which could be anywhere. */
+  @Nullable
+  @Override
+  protected Content handle300MultipleChoicesError(
+      final Context context,
+      final Content stale,
+      final URI uri,
+      final HttpResponse response)
+  {
+    return null;
+  }
+
   /** Answers HEAD for a blob that is not cached, without downloading it. */
   Optional<Content> describeBlob(final Context context) throws IOException {
     DockerPath path = path(context);
@@ -266,16 +269,30 @@ public class DockerProxyFacet
       return Optional.of(cached);
     }
     HttpHead request = new HttpHead(getRemoteUrl().resolve(getUrl(context)));
-    HttpResponse response = upstream.execute(request, upstreamName(path.image()), httpContext());
+    HttpResponse response = upstream.execute(request, upstreamName(path.image()));
     try {
       mayThrowProxyServiceException(response);
-      return response.getStatusLine().getStatusCode() == 200
-          ? Optional.of(new Content(new HeaderOnlyPayload(response)))
-          : Optional.empty();
+      if (response.getStatusLine().getStatusCode() != 200) {
+        return Optional.empty();
+      }
+      if (content().isStored(path.reference())) {
+        content().confirmBlob(path.image(), path.reference());
+      }
+      return Optional.of(new Content(new HeaderOnlyPayload(response)));
     }
     finally {
       HttpClientUtils.closeQuietly(response);
     }
+  }
+
+  /** Gets a blob. If another image has it already, it is enough to ask whether this one has it too. */
+  @Nullable
+  Content getBlob(final Context context) throws IOException {
+    DockerPath path = path(context);
+    if (content().isStored(path.reference()) && describeBlob(context).isEmpty()) {
+      return null;
+    }
+    return get(context);
   }
 
   /** @return all tags that the registry has, or those in the cache if it cannot be asked */
@@ -298,7 +315,7 @@ public class DockerProxyFacet
     TreeSet<String> tags = new TreeSet<>();
     URI uri = getRemoteUrl().resolve(url(image, "tags/list?n=1000"));
     for (int page = 0; uri != null && page < MAX_PAGES; page++) {
-      HttpResponse response = upstream.execute(new HttpGet(uri), upstreamName(image), httpContext());
+      HttpResponse response = upstream.execute(new HttpGet(uri), upstreamName(image));
       try {
         mayThrowProxyServiceException(response);
         if (response.getStatusLine().getStatusCode() != 200 || response.getEntity() == null) {

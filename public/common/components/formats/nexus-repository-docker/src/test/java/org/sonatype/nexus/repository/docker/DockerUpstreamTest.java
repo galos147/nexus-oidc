@@ -28,13 +28,16 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.validation.ValidationException;
 import org.apache.http.HttpResponse;
+import org.apache.http.HttpVersion;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.client.CredentialsProvider;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicHeader;
 import org.apache.http.message.BasicHttpResponse;
-import org.apache.http.HttpVersion;
-import org.apache.http.protocol.BasicHttpContext;
 import org.apache.http.util.EntityUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +141,36 @@ class DockerUpstreamTest
   }
 
   @Test
+  void keepsThePasswordFromOtherHostsIfTheRegistryAsksForItDirectly() throws Exception {
+    CredentialsProvider credentials = new BasicCredentialsProvider();
+    credentials.setCredentials(AuthScope.ANY, new UsernamePasswordCredentials("user", "secret"));
+    try (CloseableHttpClient withPassword =
+        HttpClients.custom().setDefaultCredentialsProvider(credentials).build()) {
+      when(http.getHttpClient()).thenReturn(withPassword);
+      registry.createContext("/v2/basic/", exchange -> {
+        if (record("registry", exchange) == null) {
+          exchange.getResponseHeaders().set("WWW-Authenticate", "Basic realm=\"registry\"");
+          reply(exchange, 401, "");
+        }
+        else {
+          exchange.getResponseHeaders().set("Location", address(storage) + "/content");
+          reply(exchange, 307, "");
+        }
+      });
+
+      assertThat(get("/v2/basic/blobs/x")).isEqualTo("layer");
+    }
+    assertThat(requests).anyMatch(request -> request.startsWith("registry /v2/basic/blobs/x Basic "));
+    assertThat(requests).last().isEqualTo("storage /content null");
+  }
+
+  @Test
+  void sendsRequestsToTheRegistryOnly() {
+    assertThatThrownBy(() -> execute(address(storage) + "/v2/app/manifests/1")).isInstanceOf(IOException.class);
+    assertThat(requests).isEmpty();
+  }
+
+  @Test
   void usesTheTokenOfTheConfiguration() throws Exception {
     when(http.getBearerToken()).thenReturn("good");
     get("/v2/app/manifests/1");
@@ -149,10 +182,11 @@ class DockerUpstreamTest
   void doesNotLeaveEncryptedConnections() {
     DockerUpstream secure = new DockerUpstream(http, URI.create("https://registry.example.com/"), antiSsrf);
 
-    // the registry of the test answers with an address that is not encrypted
-    assertThatThrownBy(() -> secure.execute(new HttpGet(address(registry) + "/v2/app/manifests/1"), "app",
-        new BasicHttpContext())).isInstanceOf(IOException.class).hasMessageContaining("not safe");
-    assertThat(requests).noneMatch(request -> request.contains("secret"));
+    for (String address : new String[]{"http://registry.example.com/token", "ftp://registry.example.com/", "file:/x"}) {
+      assertThatThrownBy(() -> secure.resolve(URI.create("https://registry.example.com/"), address))
+          .isInstanceOf(IOException.class)
+          .hasMessageContaining("not safe");
+    }
   }
 
   @Test
@@ -183,9 +217,12 @@ class DockerUpstreamTest
     assertThat(DockerProxyFacet.upstreamName(URI.create("https://evildocker.io/"), "busybox")).isEqualTo("busybox");
   }
 
+  private HttpResponse execute(final String address) throws IOException {
+    return upstream.execute(new HttpGet(address), "app");
+  }
+
   private String get(final String path) throws IOException {
-    HttpResponse response =
-        upstream.execute(new HttpGet(address(registry) + path), "app", new BasicHttpContext());
+    HttpResponse response = execute(address(registry) + path);
     return EntityUtils.toString(response.getEntity());
   }
 

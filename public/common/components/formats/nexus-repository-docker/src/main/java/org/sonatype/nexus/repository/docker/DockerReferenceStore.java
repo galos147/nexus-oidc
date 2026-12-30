@@ -30,6 +30,8 @@ public class DockerReferenceStore
 {
   static final String UPLOAD = "upload";
 
+  static final String UPSTREAM = "upstream";
+
   @Autowired
   public DockerReferenceStore(final DataSessionSupplier sessionSupplier, final String contentStoreName) {
     super(sessionSupplier, contentStoreName, DockerReferenceDAO.class);
@@ -39,6 +41,12 @@ public class DockerReferenceStore
   @Transactional(retryOn = DuplicateKeyException.class)
   public void putUpload(final int repositoryId, final String image, final String digest) {
     dao().put(repositoryId, image, digest, UPLOAD);
+  }
+
+  /** Remembers that the registry behind a proxy gives out this content for the image. */
+  @Transactional(retryOn = DuplicateKeyException.class)
+  public void putUpstream(final int repositoryId, final String image, final String digest) {
+    dao().put(repositoryId, image, digest, UPSTREAM);
   }
 
   /** Records what a manifest refers to. The uploads have then served their purpose. */
@@ -58,6 +66,11 @@ public class DockerReferenceStore
   @Transactional
   public boolean isLinked(final int repositoryId, final String image, final String digest) {
     return dao().isLinked(repositoryId, image, digest);
+  }
+
+  @Transactional
+  public boolean isGivenOutUpstream(final int repositoryId, final String image, final String digest) {
+    return dao().isLinkedBy(repositoryId, image, digest, UPSTREAM);
   }
 
   @Transactional
