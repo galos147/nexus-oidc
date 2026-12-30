@@ -24,7 +24,7 @@ from Sonatype's commercial editions.
 
 | Finding | Design |
 |---|---|
-| **Forged host name in links** (CVE-2026-136953). The setting that forces the configured address exists (`org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force`), but it is off, not documented, and two places ignore it: the redirect of the HTML browser and the login address of Docker | Both places use the configured address. The base URL page gets the switch "Always use this address"; it is off for existing installations and the chart turns it on. Answers that contain an address taken from the request may not be cached |
+| **Forged host name in links** (CVE-2026-136953). The setting that forces the configured address exists (`org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force`), but it is off, not documented, and two places ignore it: the redirect of the HTML browser and the login address of Docker | Both places use the configured address. The property `nexus.base.url` gives the address at the start. The base URL page gets the switch "Always use this address"; it is off for existing installations and the chart turns it on. Answers that contain an address taken from the request may not be cached |
 | **Tokens of deleted users** (CVE-2026-154392). The code deletes the tokens of a deleted user, in both token tables | Prove it with tests that delete a user, create one with the same name and try the old token. Result: tokens were looked up under the name of the user source, but are stored under the name of the login realm, so none was deleted. Docker logins lived on for up to 5 minutes. Access tokens of SSO users were safe. Fixed |
 
 A Docker repository with a port of its own keeps the address the client used, because the configured address does not
@@ -43,7 +43,7 @@ charts/nexus-oidc/
 | Topic | Decision | Reason |
 |---|---|---|
 | Kind | StatefulSet with one replica, fixed in the template | Two pods on the same data can destroy it. Kubernetes never starts the second pod before the first has ended |
-| Resources | Default request 500m CPU and 2 GiB, limit 4 GiB memory, no CPU limit | Java takes 50 % of the memory limit as heap; the rest is needed outside the heap. A CPU limit mostly slows down the start |
+| Resources | Default request 500m CPU, 4 GiB memory as request and limit, no CPU limit | Java takes 50 % of the memory limit as heap; the rest is needed outside the heap. A CPU limit mostly slows down the start |
 | Growing | More memory, CPU and disk for the one pod, with example values for small, medium and large | See above |
 | Data | One volume at `/nexus-data`, kept on uninstall; an existing claim can be named | Deleting a release must not delete artifacts |
 | Health | Startup and liveness: `/service/rest/v1/status`. Readiness: `/service/rest/v1/status/writable`. Stop time 120 s | A slow first start or migration must not be killed |
@@ -161,8 +161,8 @@ Status: Pending, In Progress, Completed.
 |---|---|---|
 | SEC-101 | Forced address used everywhere, switch on the page, no caching | Completed |
 | SEC-102 | Tokens of deleted users: test, and fix if needed | Completed |
-| K8S-001 | Helm chart with H2 | Pending |
-| K8S-002 | Chart tested in a separate minikube cluster | Pending |
+| K8S-001 | Helm chart with H2 | Completed |
+| K8S-002 | Chart tested in a separate minikube cluster | In Progress: the rendered chart was installed, changed, removed and installed again with the same data. Missing: the same with `helm install`, `upgrade` and `uninstall`, and an ingress |
 | DB-001 | PostgreSQL settings and tests | Pending |
 | K8S-003 | PostgreSQL in the chart | Pending |
 | UI-101 | Mockups to choose from | Pending |

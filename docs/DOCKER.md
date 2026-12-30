@@ -80,7 +80,7 @@ The image also runs with a read-only file system and without Linux capabilities.
 
 ## Kubernetes
 
-There are no manifests here yet. What they have to respect:
+Use the [Helm chart](../charts/nexus-oidc/README.md). Whoever writes manifests of their own has to respect this:
 
 - **One pod only**, a StatefulSet with `replicas: 1`. Two pods on the same data damage it.
 - This edition stores its data in H2, a database in a file. Use a volume on block storage, not NFS. Give the pod time to

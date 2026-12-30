@@ -9,6 +9,8 @@ Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 - The capability *Base URL* has the option *Always use this address*. Links and redirects then never contain a host name
   that a client made up (CVE-2026-136953). It is off for existing installations; turn it on if users reach Nexus under one
   address only.
+- The property `nexus.base.url` sets that address at the start, for installations without any manual step.
+- A [Helm chart](../charts/nexus-oidc/README.md) for Kubernetes.
 
 ### Fixed
 

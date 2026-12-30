@@ -22,7 +22,8 @@ UI, access tokens for the users who log in that way, and Docker repositories, wh
 - [Guide for administrators and users](public/common/components/security/nexus-oauth2-plugin/README.md)
 - [Guide to Docker repositories](public/common/components/formats/nexus-repository-docker/README.md)
 - [Everything that was done, in one document](docs/PROJECT_REPORT.md)
-- [Install and try it out](docs/INSTALLATION.md), [build and run it with Docker](docs/DOCKER.md)
+- [Install and try it out](docs/INSTALLATION.md), [build and run it with Docker](docs/DOCKER.md),
+  [run it on Kubernetes](charts/nexus-oidc/README.md)
 - [Release notes](docs/RELEASE_NOTES.md), [changelog](docs/CHANGELOG.md), [test report](docs/TEST_REPORT.md)
 - [What comes next: design and tasks](docs/DESIGN.md)
 - [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [licences](docs/THIRD_PARTY.md)

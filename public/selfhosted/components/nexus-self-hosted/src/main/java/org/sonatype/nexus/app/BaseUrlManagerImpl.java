@@ -34,20 +34,27 @@ import org.springframework.stereotype.Component;
 public class BaseUrlManagerImpl
     extends AbstractBaseUrlManager
 {
+  /** The address given at the start, used unless the Base URL capability has another one. */
+  @Nullable
+  private final String initialUrl;
+
   private volatile boolean force;
 
   @Autowired
   public BaseUrlManagerImpl(
       final Provider<HttpServletRequest> requestProvider,
-      @Value("${org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force:false}") final boolean force)
+      @Value("${org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force:false}") final boolean force,
+      @Value("${nexus.base.url:#{null}}") @Nullable final String initialUrl)
   {
     super(requestProvider);
     this.force = force;
+    this.initialUrl = initialUrl;
+    this.url = initialUrl;
   }
 
   @Override
   public void setUrl(final String url) {
-    this.url = url;
+    this.url = Strings.isNullOrEmpty(url) ? initialUrl : url;
   }
 
   @Override

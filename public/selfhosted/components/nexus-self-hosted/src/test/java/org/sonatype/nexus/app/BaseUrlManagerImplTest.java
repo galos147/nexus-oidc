@@ -50,7 +50,7 @@ public class BaseUrlManagerImplTest
 
   @Before
   public void setUp() {
-    underTest = new BaseUrlManagerImpl(requestProvider, false);
+    underTest = new BaseUrlManagerImpl(requestProvider, false, null);
   }
 
   @Test
@@ -58,6 +58,18 @@ public class BaseUrlManagerImplTest
     underTest.setForce(true);
     underTest.setUrl(FAKE_URL);
     assertThat(underTest.detectUrl(), equalTo(FAKE_URL));
+  }
+
+  @Test
+  public void theAddressGivenAtTheStartIsUsedUnlessThereAreSettings() {
+    underTest = new BaseUrlManagerImpl(requestProvider, true, "https://start.example.com");
+    assertThat(underTest.detectUrl(), equalTo("https://start.example.com"));
+
+    underTest.setUrl(FAKE_URL);
+    assertThat(underTest.detectUrl(), equalTo(FAKE_URL));
+
+    underTest.setUrl(null);
+    assertThat(underTest.detectUrl(), equalTo("https://start.example.com"));
   }
 
   @Test

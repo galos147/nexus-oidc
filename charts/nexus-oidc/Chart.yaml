@@ -1,0 +1,10 @@
+apiVersion: v2
+name: nexus-oidc
+description: Nexus Repository Core with OpenID Connect login and Docker repositories. An unofficial fork, not made or supported by Sonatype.
+type: application
+version: 0.1.0
+appVersion: "1.0.0-rc6"
+kubeVersion: ">=1.28.0-0"
+home: https://github.com/galos147/nexus-oidc
+sources:
+  - https://github.com/galos147/nexus-oidc

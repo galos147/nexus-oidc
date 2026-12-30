@@ -1,0 +1,102 @@
+# There is no setting for the number of pods: two of them on the same data would destroy it. To grow, give the one pod
+# more CPU, memory and disk; see "Size" in README.md.
+
+image:
+  repository: ghcr.io/galos147/nexus-oidc
+  # the appVersion of the chart, if empty
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# The address under which users reach Nexus, such as https://nexus.example.com. All links then contain it, whatever host
+# name a request names. Taken from the ingress, if empty.
+baseUrl: ""
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 4Gi
+  limits:
+    # no CPU limit: it mostly makes the start slower
+    memory: 4Gi
+
+java:
+  # share of the memory limit for the heap; Nexus needs much memory outside of it
+  heapPercentage: 50
+  # more options, such as ["-XX:+UseZGC"]
+  extraOptions: []
+
+persistence:
+  # use a claim that exists already
+  existingClaim: ""
+  # block storage, not NFS: the database is a file. The default class of the cluster, if empty
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 50Gi
+  annotations: {}
+  # keep the data when the release is uninstalled
+  keep: true
+
+admin:
+  # Secret with the first password of "admin". Without it Nexus makes one up; see the notes after the installation.
+  # It has an effect at the very first start only.
+  existingSecret: ""
+  key: password
+
+oidc:
+  # Secret with the client secret of the identity provider. Everything else is set in the UI.
+  existingSecret: ""
+  key: clientSecret
+
+certificates:
+  # ConfigMap with certificates (*.crt, PEM) to trust, for example of your company
+  existingConfigMap: ""
+
+service:
+  type: ClusterIP
+  port: 8081
+  annotations: {}
+
+# Ports of their own for Docker repositories. Enter the same port in the settings of the repository.
+#   - name: images            # up to 15 lower case letters, digits and "-"
+#     port: 5000
+#     host: images.example.com   # optional: a host name for it in the ingress
+dockerPorts: []
+
+ingress:
+  enabled: false
+  className: ""
+  # The path is always "/", because Docker clients call /v2/ at the root of a host.
+  host: ""
+  annotations:
+    # for ingress-nginx, others ignore them: images are large and take their time
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "900"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "900"
+  tls:
+    # Without https, single sign-on and most Docker clients refuse to work.
+    enabled: true
+    # Secret with the certificate for all host names above
+    secretName: ""
+
+networkPolicy:
+  # allow connections to the ports of Nexus only, and only from these peers (all, if empty)
+  enabled: false
+  from: []
+
+# How long Nexus may take to start, in steps of 10 seconds. The first start after an upgrade may change the database.
+startupProbe:
+  failureThreshold: 60
+terminationGracePeriodSeconds: 120
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""
+extraEnv: []

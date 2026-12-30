@@ -1,0 +1,24 @@
+Nexus is starting. The first start takes a minute or more:
+
+  kubectl -n {{ .Release.Namespace }} rollout status statefulset/{{ include "nexus.fullname" . }} --timeout 10m
+{{ if .Values.ingress.enabled }}
+Then open {{ include "nexus.baseUrl" . }}
+{{- else }}
+Then run this and open http://localhost:8081
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "nexus.fullname" . }} 8081:{{ .Values.service.port }}
+{{- end }}
+
+{{ if .Values.admin.existingSecret -}}
+Log in as "admin" with the password in the secret {{ .Values.admin.existingSecret }}.
+{{- else -}}
+Log in as "admin". This shows the first password, until you have changed it:
+
+  kubectl -n {{ .Release.Namespace }} exec {{ include "nexus.fullname" . }}-0 -- cat /nexus-data/admin.password
+{{- end }}
+{{ if and .Values.ingress.enabled (not .Values.ingress.tls.enabled) }}
+WARNING: without https, passwords travel in plain text, single sign-on does not work, and Docker clients refuse to log in.
+{{ end }}
+{{- if .Values.persistence.keep }}
+The data in the volume claim {{ include "nexus.claim" . }} stays when you uninstall the release.
+{{- end }}

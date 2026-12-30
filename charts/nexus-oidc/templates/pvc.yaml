@@ -1,0 +1,24 @@
+{{- with .Values.persistence }}
+{{- if not .existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "nexus.claim" $ }}
+  labels: {{- include "nexus.labels" $ | nindent 4 }}
+  {{- if or .keep .annotations }}
+  annotations:
+    {{- if .keep }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+    {{- with .annotations }}{{ toYaml . | nindent 4 }}{{ end }}
+  {{- end }}
+spec:
+  accessModes: {{- toYaml .accessModes | nindent 4 }}
+  {{- with .storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end }}
+{{- end }}
