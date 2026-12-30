@@ -20,14 +20,17 @@ import java.util.TreeSet;
 
 import org.sonatype.nexus.repository.Repository;
 import org.sonatype.nexus.repository.group.GroupFacet;
+import org.sonatype.nexus.repository.routing.RoutingRuleHelper;
 import org.sonatype.nexus.repository.view.Context;
 import org.sonatype.nexus.repository.view.Handler;
 import org.sonatype.nexus.repository.view.Response;
 import org.sonatype.nexus.repository.view.ViewFacet;
 
 import org.apache.shiro.SecurityUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import static java.util.Objects.requireNonNull;
 import static org.sonatype.nexus.repository.docker.DockerException.Code.NAME_UNKNOWN;
 import static org.sonatype.nexus.repository.http.HttpMethods.GET;
 import static org.sonatype.nexus.repository.http.HttpMethods.HEAD;
@@ -41,6 +44,13 @@ import static org.sonatype.nexus.repository.http.HttpStatus.NOT_FOUND;
 class DockerGroupHandler
     implements Handler
 {
+  private final RoutingRuleHelper routingRules;
+
+  @Autowired
+  DockerGroupHandler(final RoutingRuleHelper routingRules) {
+    this.routingRules = requireNonNull(routingRules);
+  }
+
   @Override
   public Response handle(final Context context) throws Exception {
     String action = context.getRequest().getAction();
@@ -56,7 +66,9 @@ class DockerGroupHandler
       }
       case TAGS -> {
         TreeSet<String> tags = new TreeSet<>();
-        members(context).forEach(member -> tags.addAll(tags(member, path.image())));
+        members(context).stream()
+            .filter(member -> routingRules.isAllowed(member, context.getRequest().getPath()))
+            .forEach(member -> tags.addAll(tags(member, path.image())));
         yield tags.isEmpty()
             ? DockerResponses.error(NAME_UNKNOWN, 404, "There is no such image")
             : DockerHandler.list(context, "tags", List.copyOf(tags), Map.of("name", path.image()));

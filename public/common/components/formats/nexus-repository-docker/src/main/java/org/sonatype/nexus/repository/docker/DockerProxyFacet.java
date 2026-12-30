@@ -12,6 +12,8 @@
  */
 package org.sonatype.nexus.repository.docker;
 
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -82,7 +84,7 @@ public class DockerProxyFacet
 
   private static final int MAX_TAGS = 200_000;
 
-  private static final Duration MAX_LIST_TIME = Duration.ofMinutes(1);
+  private static final Duration MAX_LIST_TIME = Duration.ofSeconds(30);
 
   private static final CacheController FOREVER = new CacheController(-1, null);
 
@@ -327,7 +329,7 @@ public class DockerProxyFacet
     int bytesLeft = MAX_LIST;
     long end = System.nanoTime() + MAX_LIST_TIME.toNanos();
     int page = 0;
-    for (; uri != null && page < MAX_PAGES && tags.size() < MAX_TAGS && System.nanoTime() < end; page++) {
+    for (; uri != null && page < MAX_PAGES && tags.size() < MAX_TAGS && System.nanoTime() - end < 0; page++) {
       HttpResponse response = upstream.execute(new HttpGet(uri), upstreamName(image));
       try {
         mayThrowProxyServiceException(response);
@@ -337,12 +339,15 @@ public class DockerProxyFacet
         }
         byte[] list;
         try (InputStream in = response.getEntity().getContent()) {
-          list = in.readNBytes(bytesLeft);
+          list = read(in, bytesLeft, end);
+          if (list == null && response instanceof Closeable connection) {
+            connection.close(); // otherwise closing the stream would read the rest
+          }
         }
-        bytesLeft -= list.length;
-        if (bytesLeft == 0) {
+        if (list == null) {
           break;
         }
+        bytesLeft -= list.length;
         MAPPER.readTree(list).path("tags").forEach(tag -> {
           if (tags.size() < MAX_TAGS && DockerPath.isTag(tag.asText())) {
             tags.add(tag.asText());
@@ -358,6 +363,20 @@ public class DockerProxyFacet
       log.warn("The list of tags of {} in {} is incomplete, because it is too long", image, getRepository().getName());
     }
     return List.copyOf(tags);
+  }
+
+  /** @return everything, or null if it is too much or takes too long */
+  @Nullable
+  private static byte[] read(final InputStream in, final int limit, final long end) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[8192];
+    for (int length = in.read(buffer); length >= 0; length = in.read(buffer)) {
+      if (out.size() + length > limit || System.nanoTime() - end >= 0) {
+        return null;
+      }
+      out.write(buffer, 0, length);
+    }
+    return out.toByteArray();
   }
 
   @Nullable
