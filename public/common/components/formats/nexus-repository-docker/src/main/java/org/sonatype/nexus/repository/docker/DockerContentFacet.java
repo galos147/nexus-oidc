@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.repository.docker;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
 import java.util.HashSet;
@@ -34,6 +35,7 @@ import org.sonatype.nexus.repository.content.facet.ContentFacetSupport;
 import org.sonatype.nexus.repository.content.fluent.FluentAsset;
 import org.sonatype.nexus.repository.content.maintenance.ContentMaintenanceFacet;
 import org.sonatype.nexus.repository.content.store.FormatStoreManager;
+import org.sonatype.nexus.repository.view.Content;
 import org.sonatype.nexus.repository.view.ContentTypes;
 import org.sonatype.nexus.repository.view.payloads.BytesPayload;
 import org.sonatype.nexus.repository.view.payloads.TempBlob;
@@ -130,19 +132,65 @@ public class DockerContentFacet
 
   void putBlob(final String image, final DockerDigest digest, final InputStream content) {
     ensureWritable();
+    saveBlob(image, digest, content);
+  }
+
+  private FluentAsset saveBlob(final String image, final DockerDigest digest, final InputStream content) {
     try (TempBlob blob = blobs().ingest(content, ContentTypes.APPLICATION_OCTET_STREAM, hashing(digest))) {
       digest.verify(blob.getHashes());
       usage.readLock().lock();
       try {
         references.putUpload(contentRepositoryId(), image, digest.toString());
-        if (storedBlob(digest.toString()).isEmpty()) {
-          assets().path(DockerPath.storedBlob(digest.toString())).kind(KIND_BLOB).blob(blob).save();
-        }
+        return storedBlob(digest.toString()).orElseGet(
+            () -> assets().path(DockerPath.storedBlob(digest.toString())).kind(KIND_BLOB).blob(blob).save());
       }
       finally {
         usage.readLock().unlock();
       }
     }
+  }
+
+  /** Keeps a blob of another registry. */
+  Content storeBlob(final String image, final DockerDigest digest, final Content remote) throws IOException {
+    try (InputStream in = remote.openInputStream()) {
+      return saveBlob(image, digest, in).markAsCached(remote).download();
+    }
+  }
+
+  /**
+   * Keeps a manifest of another registry. That has checked that the image is complete; what the manifest refers to
+   * follows when clients ask for it.
+   *
+   * @param reference tag or digest
+   */
+  Content storeManifest(final String image, final String reference, final byte[] content, final Content remote) {
+    DockerManifest manifest = DockerManifest.parse(remote.getContentType(), content);
+    DockerDigest digest = digest(reference, content);
+    usage.readLock().lock();
+    try {
+      references.putManifest(contentRepositoryId(), image, digest.toString(), references(image, manifest));
+      FluentAsset asset =
+          saveManifest(image, digest.toString(), KIND_MANIFEST, digest, manifest, content).markAsCached(remote);
+      if (!DockerDigest.isDigest(reference)) {
+        asset = saveManifest(image, reference, KIND_TAG, digest, manifest, content).markAsCached(remote);
+      }
+      return asset.download();
+    }
+    finally {
+      usage.readLock().unlock();
+    }
+  }
+
+  /** @return digest of the manifest, which has to match the reference if that is a digest too */
+  private static DockerDigest digest(final String reference, final byte[] content) {
+    if (!DockerDigest.isDigest(reference)) {
+      return DockerDigest.sha256(content);
+    }
+    DockerDigest digest = DockerDigest.parse(reference);
+    if (!digest.equals(DockerDigest.of(digest.algorithm(), content))) {
+      throw new DockerException(DIGEST_INVALID, "The manifest does not match its digest");
+    }
+    return digest;
   }
 
   /** Gives an image access to a blob of another one. The caller has checked that the user may read that. */
@@ -171,10 +219,7 @@ public class DockerContentFacet
     ensureWritable();
     DockerManifest manifest = DockerManifest.parse(contentType, content);
     boolean tagged = !DockerDigest.isDigest(reference);
-    DockerDigest digest = DockerDigest.of(tagged ? SHA256 : DockerDigest.parse(reference).algorithm(), content);
-    if (!tagged && !digest.toString().equals(reference)) {
-      throw new DockerException(DIGEST_INVALID, "The manifest does not match its digest");
-    }
+    DockerDigest digest = digest(reference, content);
 
     usage.readLock().lock();
     try {
@@ -223,7 +268,7 @@ public class DockerContentFacet
     }
   }
 
-  private void saveManifest(
+  private FluentAsset saveManifest(
       final String image,
       final String reference,
       final String kind,
@@ -236,7 +281,7 @@ public class DockerContentFacet
       if (KIND_TAG.equals(kind)) {
         asset.component(components().name(image).version(reference).getOrCreate());
       }
-      asset.attributes(DockerFormat.NAME, Map.of(CONTENT_DIGEST, digest.toString())).save();
+      return asset.attributes(DockerFormat.NAME, Map.of(CONTENT_DIGEST, digest.toString())).save();
     }
   }
 

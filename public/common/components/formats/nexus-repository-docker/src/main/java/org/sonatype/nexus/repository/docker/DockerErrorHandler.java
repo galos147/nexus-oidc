@@ -20,6 +20,7 @@ import org.sonatype.nexus.repository.view.Response;
 import org.springframework.stereotype.Component;
 
 import static org.sonatype.nexus.repository.docker.DockerException.Code.DENIED;
+import static org.sonatype.nexus.repository.docker.DockerException.Code.NAME_UNKNOWN;
 
 /**
  * Turns exceptions into errors of the registry protocol.
@@ -31,7 +32,11 @@ class DockerErrorHandler
   @Override
   public Response handle(final Context context) throws Exception {
     try {
-      return context.proceed();
+      Response response = context.proceed();
+      // what is remembered as missing comes without a body
+      return response.getStatus().getCode() == 404 && response.getPayload() == null
+          ? DockerResponses.error(NAME_UNKNOWN, 404, "There is no such content")
+          : response;
     }
     catch (DockerException e) {
       return DockerResponses.error(e);
