@@ -45,6 +45,9 @@ abstract class DockerRecipeSupport
   private Provider<DockerSecurityFacet> securityFacet;
 
   @Autowired
+  private Provider<DockerConnectorFacet> connectorFacet;
+
+  @Autowired
   private Provider<ConfigurableViewFacet> viewFacet;
 
   @Autowired
@@ -93,6 +96,7 @@ abstract class DockerRecipeSupport
     repository.attach(view(handlers));
     repository.attach(contentFacet.get());
     repository.attach(browseFacet.get());
+    repository.attach(connectorFacet.get());
   }
 
   /** Attaches the facets of repositories with content of their own. */
