@@ -124,7 +124,7 @@ ZAP did not examine the UI as a signed-in user. It was while preparing it that t
 
 The alignment of some buttons was changed after the UI tests, and checked in Chrome only.
 
-# Docker repositories (after 1.0.0-rc4)
+# Docker repositories (for 1.0.0-rc5)
 
 2026-12-30, in Linux containers on Docker 29, JDK 25, H2 database. The programs that talk to Nexus here are Docker's own
 client, the conformance suite of the Open Container Initiative, and scripts that are not part of the repository.
@@ -144,7 +144,8 @@ Docker Hub through a group, which refuses a push.
 
 By script: wrong passwords, a user who may only read, a user limited to one image, anonymous access on and off; a proxy whose
 registry cannot be reached; a restart; the task for unused layers and cleanup policies, with content made three days older
-in the database; the REST API with what the forms of the UI send; a list of 15,000 tags, given out by a registry 100 at a time.
+in the database; the REST API with what the forms of the UI send; a list of 15,000 tags, given out by a registry 100 at a
+time, and lists without an end.
 
 In Chrome: the classic pages of a proxy, a group and a new hosted repository, with saving a proxy; the page of a proxy in the
 new UI and its pull command; browsing in the classic UI.

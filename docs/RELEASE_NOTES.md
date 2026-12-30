@@ -1,7 +1,14 @@
-# Release notes: 1.0.0-rc4
+# Release notes: 1.0.0-rc5
 
 A release candidate for trying out and for a controlled internal pilot. Based on Nexus Repository 3.98.1-01; the Maven
 version stays the same. Install it as described in [INSTALLATION.md](INSTALLATION.md).
+
+## New since 1.0.0-rc4
+
+Docker repositories: hosted, proxy and group, by path or through ports of their own. SSO users log in with their access
+token. See the [guide](../public/common/components/formats/nexus-repository-docker/README.md) for what is not supported.
+
+Back up the data directory before the upgrade: taking over the data of an older version was not tested.
 
 ## New since 1.0.0-rc1
 
@@ -18,7 +25,7 @@ longer offered.
 
 People log in to Nexus with an OpenID Connect provider such as Keycloak. Administrators choose under
 *Security > Single Sign-On* which provider groups get which Nexus roles, and look after the accounts there. SSO users
-create a token for Maven, curl and other tools. Local users log in as before.
+create a token for Maven, curl, Docker and other tools. Local users log in as before.
 
 SSO is off until an administrator enables it.
 

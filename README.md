@@ -13,11 +13,11 @@
 
 -->
 
-# Nexus Repository Core with OpenID Connect login
+# Nexus Repository Core with OpenID Connect login and Docker repositories
 
 This is an unofficial fork of [sonatype/nexus-public](https://github.com/sonatype/nexus-public) 3.98.1-01, neither made
 nor supported by Sonatype. It adds login with an OpenID Connect provider such as Keycloak, administered in the Nexus
-UI, and access tokens for the users who log in that way. The development version also has Docker repositories.
+UI, access tokens for the users who log in that way, and Docker repositories, which the open source edition lacks.
 
 - [Guide for administrators and users](public/common/components/security/nexus-oauth2-plugin/README.md)
 - [Guide to Docker repositories](public/common/components/formats/nexus-repository-docker/README.md)
@@ -33,10 +33,28 @@ docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc4
 docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc4
 ```
 
+This published image does not contain the Docker repositories yet. To have them, build 1.0.0-rc5 from this source:
+`docker build -t nexus-oidc:1.0.0-rc5 .`
+
 Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](docs/DOCKER.md).
+
+## Docker repositories
+
+New in 1.0.0-rc5: store your own images, keep a cache of Docker Hub and other registries, and combine several repositories
+under one address.
+
+```shell
+docker login nexus.example.com
+docker push nexus.example.com/my-repo/app:1.0
+docker pull nexus.example.com/my-repo/app:1.0
+```
+
+A repository can have a port of its own instead of its name in the address. SSO users log in with their access token.
+How to set it up, and what is not supported: [guide to Docker repositories](public/common/components/formats/nexus-repository-docker/README.md).
 
 ## New since 1.0.0-rc1
 
+- Docker repositories: hosted, proxy and group.
 - Shorter texts and a clearer layout on the pages of single sign-on. The download token is now called *access token*;
   existing tokens keep working.
 - The client secret can be given in the environment variable `NEXUS_OIDC_CLIENT_SECRET`; 1.0.0-rc2 refused it.

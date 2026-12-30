@@ -6,7 +6,7 @@ it yet.
 - Repository: <https://github.com/galos147/nexus-oidc>, branch `feature/native-oidc` (default)
 - Based on: Sonatype Nexus Repository Core 3.98.1-01, the open source edition (Java 25, Spring Boot, Apache Shiro,
   React). Unofficial fork, licence EPL 1.0
-- Version of the fork: 1.0.0-rc4, 2026-12-28, as source and as a Docker image
+- Version of the fork: 1.0.0-rc5, 2026-12-30, as source; the published Docker image is 1.0.0-rc4
 - Status: ready for a controlled internal pilot, not yet for production
 
 ## 1. Goal
@@ -62,7 +62,7 @@ separate administration application, local login unchanged, and a way for SSO us
 ## 5. Access tokens
 
 - One per user, 48 random bytes, prefix `nxsso_`, shown once. Lifetime 30 days by default, 0 to 365.
-- Opens `/repository/` only, with the owner's permissions. Not the UI, not the REST API.
+- Opens `/repository/` and, for Docker, `/v2/` only, with the owner's permissions. Not the UI, not the REST API.
 - Stops at once when the account is disabled, deleted or loses access in Nexus.
 
 ```shell
@@ -135,8 +135,8 @@ with an unreachable provider was checked by script, not by an automated test. De
 - Usernames are ASCII and stay as they were at the first login.
 - After several wrong passwords Nexus blocks a username for a while, also for tokens.
 - The stock *Users* page can still disable the last local administrator; diagnostics report it.
-- The open source edition supports the formats Maven, raw and APT only. This project adds [Docker](../public/common/components/formats/nexus-repository-docker/README.md)
-  after 1.0.0-rc4, which this report does not cover.
+- The open source edition supports the formats Maven, raw and APT only. This project adds [Docker](../public/common/components/formats/nexus-repository-docker/README.md),
+  written from public specifications, without the parts listed in its guide.
 - Not done: independent security review, load test, trial upgrade of real data.
 - The repository is public. "Sonatype" and "Nexus" are trademarks of Sonatype; get legal advice before offering it to
   others.

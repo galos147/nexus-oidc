@@ -8,12 +8,13 @@ The `Dockerfile` builds Nexus from this source. Only Docker is needed, no Java o
 docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc4
 ```
 
-It is built for amd64. Use this name instead of `nexus-oidc:1.0.0-rc4` in the commands under [Run it](#run-it).
+It is built for amd64, and does not contain the Docker repositories of 1.0.0-rc5 yet; for those, build the image as below.
+Use this name instead of `nexus-oidc:1.0.0-rc5` in the commands under [Run it](#run-it).
 
 ## Build
 
 ```shell
-docker build -t nexus-oidc:1.0.0-rc4 .
+docker build -t nexus-oidc:1.0.0-rc5 .
 ```
 
 The first build downloads all libraries and takes a while; later ones reuse them. Give Docker at least 6 GB of memory.
@@ -24,7 +25,7 @@ If downloads fail with certificate errors, because a proxy or your company uses 
 certificates into one PEM file and pass it. They are used for the build only:
 
 ```shell
-docker build --secret id=ca,src=ca.pem -t nexus-oidc:1.0.0-rc4 .
+docker build --secret id=ca,src=ca.pem -t nexus-oidc:1.0.0-rc5 .
 ```
 
 ## Try it with a test Keycloak
@@ -45,7 +46,7 @@ docker compose -f docker/compose.yml down -v   # deletes it
 ## Run it
 
 ```shell
-docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data nexus-oidc:1.0.0-rc4
+docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data nexus-oidc:1.0.0-rc5
 ```
 
 | What | How |
@@ -105,7 +106,7 @@ with the mounted certificate and refused without; the key file. Not tested: Kube
 
 ## Publishing the image
 
-Pushing a version tag, such as `v1.0.0-rc4`, to GitHub starts `.github/workflows/docker-image.yml`. It builds the image,
+Pushing a version tag, such as `v1.0.0-rc5`, to GitHub starts `.github/workflows/docker-image.yml`. It builds the image,
 checks that it starts, scans it with Trivy, and publishes it at `ghcr.io` with the version as its tag. It is as public as the repository.
 
 A private registry is fine for your own use. Before offering the image to others, read about trademarks in

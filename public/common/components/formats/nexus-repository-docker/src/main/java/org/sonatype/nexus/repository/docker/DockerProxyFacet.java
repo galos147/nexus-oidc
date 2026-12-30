@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
@@ -40,10 +41,10 @@ import org.sonatype.nexus.repository.view.Payload;
 import org.sonatype.nexus.repository.view.payloads.HeaderOnlyPayload;
 import org.sonatype.nexus.validation.ssrf.AntiSsrfService;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 import org.apache.http.Header;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpResponse;
@@ -76,7 +77,12 @@ public class DockerProxyFacet
 
   private static final int MAX_PAGES = 1000;
 
+  /** Limits for all pages of a list of tags together, as another registry may send whatever it wants. */
   private static final int MAX_LIST = 16 * 1024 * 1024;
+
+  private static final int MAX_TAGS = 200_000;
+
+  private static final Duration MAX_LIST_TIME = Duration.ofMinutes(1);
 
   private static final CacheController FOREVER = new CacheController(-1, null);
 
@@ -86,7 +92,12 @@ public class DockerProxyFacet
 
   /** For a short time only, as clients ask for one page after the other. */
   private final Cache<String, List<String>> tagLists =
-      CacheBuilder.newBuilder().maximumSize(100).expireAfterWrite(Duration.ofMinutes(1)).build();
+      CacheBuilder.newBuilder()
+          .concurrencyLevel(1)
+          .maximumWeight(2L * MAX_TAGS)
+          .weigher((String image, List<String> tags) -> tags.size() + 1)
+          .expireAfterWrite(Duration.ofMinutes(1))
+          .build();
 
   private DockerUpstream upstream;
 
@@ -297,37 +308,43 @@ public class DockerProxyFacet
 
   /** @return all tags that the registry has, or those in the cache if it cannot be asked */
   List<String> tags(final String image) {
-    List<String> tags = tagLists.getIfPresent(image);
-    if (tags == null) {
-      try {
-        tags = fetchTags(image);
-        tagLists.put(image, tags);
-      }
-      catch (IOException | ProxyServiceException e) {
-        log.debug("Cannot get the tags of {} for {}", image, getRepository().getName(), e);
-        tags = content().tags(image);
-      }
+    try {
+      // whoever asks for the same list meanwhile waits for it
+      return tagLists.get(image, () -> fetchTags(image));
     }
-    return tags;
+    catch (ExecutionException | UncheckedExecutionException e) {
+      if (!(e.getCause() instanceof IOException) && !(e.getCause() instanceof ProxyServiceException)) {
+        throw new IllegalStateException(e.getCause());
+      }
+      log.debug("Cannot get the tags of {} for {}", image, getRepository().getName(), e.getCause());
+      return content().tags(image);
+    }
   }
 
   private List<String> fetchTags(final String image) throws IOException {
     TreeSet<String> tags = new TreeSet<>();
     URI uri = getRemoteUrl().resolve(url(image, "tags/list?n=1000"));
+    int bytesLeft = MAX_LIST;
+    long end = System.nanoTime() + MAX_LIST_TIME.toNanos();
     int page = 0;
-    for (; uri != null && page < MAX_PAGES; page++) {
+    for (; uri != null && page < MAX_PAGES && tags.size() < MAX_TAGS && System.nanoTime() < end; page++) {
       HttpResponse response = upstream.execute(new HttpGet(uri), upstreamName(image));
       try {
         mayThrowProxyServiceException(response);
         if (response.getStatusLine().getStatusCode() != 200 || response.getEntity() == null) {
+          uri = null;
           break;
         }
-        JsonNode json;
+        byte[] list;
         try (InputStream in = response.getEntity().getContent()) {
-          json = MAPPER.readTree(in.readNBytes(MAX_LIST));
+          list = in.readNBytes(bytesLeft);
         }
-        json.path("tags").forEach(tag -> {
-          if (DockerPath.isTag(tag.asText())) {
+        bytesLeft -= list.length;
+        if (bytesLeft == 0) {
+          break;
+        }
+        MAPPER.readTree(list).path("tags").forEach(tag -> {
+          if (tags.size() < MAX_TAGS && DockerPath.isTag(tag.asText())) {
             tags.add(tag.asText());
           }
         });
@@ -337,7 +354,7 @@ public class DockerProxyFacet
         HttpClientUtils.closeQuietly(response);
       }
     }
-    if (uri != null && page == MAX_PAGES) {
+    if (uri != null) {
       log.warn("The list of tags of {} in {} is incomplete, because it is too long", image, getRepository().getName());
     }
     return List.copyOf(tags);
