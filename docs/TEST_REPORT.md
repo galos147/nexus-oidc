@@ -162,3 +162,27 @@ command of the new UI named no registry, so that Docker would have asked Docker 
 
 Not tested: PostgreSQL, taking over the data of an older version, registries other than Docker Hub and Quay, HTTPS ports with a
 real certificate, load, the restore of blobs, which nothing in this edition starts.
+
+# Forged host names, tokens of deleted users, Kubernetes (for 1.0.0-rc6)
+
+2026-12-30, in Linux containers on Docker 29, JDK 25, H2 database.
+
+| What | Result |
+|---|---|
+| `nexus-repository-docker` 66, `nexus-base` 225, `nexus-core` 544, `nexus-repository-services` 1182, `nexus-spring` 29, `nexus-oauth2-plugin` 285, `nexus-self-hosted` 97 | no failures |
+| `nexus-security` | 828, 1 failed: `AdminPasswordFileManagerImplTest.testWriteFile_failure` fails when run as root, as in this container, and passes as another user |
+| OCI distribution conformance 1.1.1 | as for 1.0.0-rc5: 69 passed, 5 failed (referrers API), 5 skipped |
+
+`nexus-security` was not run for 1.0.0-rc5: 19 of its tests could not start because of the code for Docker ports. The program
+itself was not affected. Fixed.
+
+With the image: started on the data of 1.0.0-rc5, with the same password, repositories and images; login, push and pull by
+path and through a port; Docker Hub through a proxy; a forged host name with a fixed address; a new installation, and the
+same data in a new container.
+
+The Helm chart, in a minikube cluster with the Pod Security level *restricted*: `helm lint`; seven invalid settings are
+refused; installation, a changed setting, removal, and installation again with the same data; push and pull through a port;
+a forged host name. For this, Helm rendered the files and kubectl applied them.
+
+Not tested: `helm install`, `upgrade` and `uninstall` themselves; an ingress in a cluster; the effect of the network policy,
+which that cluster does not enforce; the UI tests were not repeated, as only one field of a capability is new.

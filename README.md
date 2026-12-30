@@ -44,8 +44,8 @@ The Docker part was written from public specifications. It contains no code of S
 ## Docker image
 
 ```shell
-docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc5
-docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc5
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc6
+docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc6
 ```
 
 Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](docs/DOCKER.md).
@@ -66,6 +66,7 @@ How to set it up, and what is not supported: [guide to Docker repositories](publ
 
 ## New since 1.0.0-rc1
 
+- A Helm chart for Kubernetes, and an option that keeps forged host names out of all links (1.0.0-rc6).
 - Docker repositories: hosted, proxy and group.
 - Shorter texts and a clearer layout on the pages of single sign-on. The download token is now called *access token*;
   existing tokens keep working.

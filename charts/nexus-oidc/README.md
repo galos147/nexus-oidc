@@ -2,9 +2,6 @@
 
 Runs one Nexus with its data on a volume. Needs Kubernetes 1.28 or later and Helm 3 or 4.
 
-The chart needs the image 1.0.0-rc6, which is not published yet. Until then, build it and set `image.repository` and
-`image.tag`.
-
 ## Install
 
 ```shell

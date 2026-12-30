@@ -6,7 +6,7 @@ it yet.
 - Repository: <https://github.com/galos147/nexus-oidc>, branch `feature/native-oidc` (default)
 - Based on: Sonatype Nexus Repository Core 3.98.1-01, the open source edition (Java 25, Spring Boot, Apache Shiro,
   React). Unofficial fork, licence EPL 1.0
-- Version of the fork: 1.0.0-rc5, 2026-12-30, as source and as a Docker image
+- Version of the fork: 1.0.0-rc6, 2026-12-30, as source and as a Docker image
 - Status: ready for a controlled internal pilot, not yet for production
 
 ## 1. Goal

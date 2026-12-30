@@ -1,14 +1,24 @@
-# Release notes: 1.0.0-rc5
+# Release notes: 1.0.0-rc6
 
 A release candidate for trying out and for a controlled internal pilot. Based on Nexus Repository 3.98.1-01; the Maven
 version stays the same. Install it as described in [INSTALLATION.md](INSTALLATION.md).
+
+## New since 1.0.0-rc5
+
+- The capability *Base URL* has the option *Always use this address*, which keeps forged host names out of all links. It is
+  off for existing installations: turn it on if users reach Nexus under one address only.
+- Tokens of deleted users are deleted, and their Docker login ends at once.
+- A [Helm chart](../charts/nexus-oidc/README.md) for Kubernetes. `helm install`, `upgrade` and `uninstall` themselves, and an
+  ingress, are not tested yet; see the [test report](TEST_REPORT.md).
+
+The data of 1.0.0-rc5 can be used as it is. Back up the data directory before the upgrade.
 
 ## New since 1.0.0-rc4
 
 Docker repositories: hosted, proxy and group, by path or through ports of their own. SSO users log in with their access
 token. See the [guide](../public/common/components/formats/nexus-repository-docker/README.md) for what is not supported.
 
-Back up the data directory before the upgrade: taking over the data of an older version was not tested.
+Taking over the data of a version before 1.0.0-rc5 was not tested.
 
 ## New since 1.0.0-rc1
 

@@ -2,7 +2,7 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
-## Unreleased
+## 1.0.0-rc6
 
 ### Added
 
