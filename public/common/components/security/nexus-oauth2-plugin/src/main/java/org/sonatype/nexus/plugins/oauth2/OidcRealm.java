@@ -14,6 +14,7 @@ package org.sonatype.nexus.plugins.oauth2;
 
 import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 
 import org.sonatype.nexus.common.Description;
 import org.sonatype.nexus.security.authz.PermissionCachingAuthorizingRealm;
@@ -52,8 +53,11 @@ class OidcRealm
 {
   static final String NAME = "OAuth2Realm";
 
-  /** Where repository content is served from; the container has already resolved the address to it. */
-  private static final String REPOSITORIES = "/repository";
+  /**
+   * Where repository content is served from: in general, and for Docker clients. The container has already resolved the
+   * address to it.
+   */
+  private static final Set<String> REPOSITORIES = Set.of("/repository", "/v2");
 
   private final OidcRoles roles;
 
@@ -108,7 +112,7 @@ class OidcRealm
    * less than the session they were made in: no user interface, no REST API, no confirming of a password.
    */
   private AuthenticationInfo authenticateDownload(final UsernamePasswordToken token) {
-    if (!REPOSITORIES.equals(request.get().getServletPath())
+    if (!REPOSITORIES.contains(request.get().getServletPath())
         // Shiro would store the user in a session that exists already
         || SecurityUtils.getSubject().getSession(false) != null) {
       throw new IncorrectCredentialsException("Access tokens only give access to repository content");

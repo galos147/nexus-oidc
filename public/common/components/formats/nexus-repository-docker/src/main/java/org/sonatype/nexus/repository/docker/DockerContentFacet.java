@@ -1,0 +1,342 @@
+/*
+ * Sonatype Nexus (TM) Open Source Version
+ * Copyright (c) 2008-present Sonatype, Inc.
+ * All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+ *
+ * This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+ * which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+ *
+ * Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+ * of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+ * Eclipse Foundation. All other trademarks are the property of their respective owners.
+ */
+package org.sonatype.nexus.repository.docker;
+
+import java.io.InputStream;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
+
+import org.sonatype.nexus.blobstore.api.Blob;
+import org.sonatype.nexus.blobstore.api.BlobStore;
+import org.sonatype.nexus.common.hash.HashAlgorithm;
+import org.sonatype.nexus.repository.Facet;
+import org.sonatype.nexus.repository.config.Configuration;
+import org.sonatype.nexus.repository.config.WritePolicy;
+import org.sonatype.nexus.repository.content.Asset;
+import org.sonatype.nexus.repository.content.facet.ContentFacetSupport;
+import org.sonatype.nexus.repository.content.fluent.FluentAsset;
+import org.sonatype.nexus.repository.content.maintenance.ContentMaintenanceFacet;
+import org.sonatype.nexus.repository.content.store.FormatStoreManager;
+import org.sonatype.nexus.repository.view.ContentTypes;
+import org.sonatype.nexus.repository.view.payloads.BytesPayload;
+import org.sonatype.nexus.repository.view.payloads.TempBlob;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Component;
+
+import static org.sonatype.nexus.common.hash.HashAlgorithm.SHA1;
+import static org.sonatype.nexus.common.hash.HashAlgorithm.SHA256;
+import static org.sonatype.nexus.common.hash.HashAlgorithm.SHA512;
+import static org.sonatype.nexus.repository.config.ConfigurationConstants.LATEST_POLICY;
+import static org.sonatype.nexus.repository.config.ConfigurationConstants.STORAGE;
+import static org.sonatype.nexus.repository.docker.DockerException.Code.DENIED;
+import static org.sonatype.nexus.repository.docker.DockerException.Code.DIGEST_INVALID;
+import static org.sonatype.nexus.repository.docker.DockerException.Code.MANIFEST_BLOB_UNKNOWN;
+
+/**
+ * Stores images. Each tag is a component, whose asset is a copy of the manifest. The manifest is stored once more under
+ * its digest, as clients also ask for it that way and other tags may take over. Blobs are stored once for the whole
+ * repository, but an image only gives access to those it refers to.
+ */
+@Component
+@Qualifier(DockerFormat.NAME)
+@Facet.Exposed
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+public class DockerContentFacet
+    extends ContentFacetSupport
+{
+  static final String KIND_TAG = "tag";
+
+  static final String KIND_MANIFEST = "manifest";
+
+  static final String KIND_BLOB = "blob";
+
+  static final String CONTENT_DIGEST = "content_digest";
+
+  private static final String LATEST = "latest";
+
+  private final FormatStoreManager stores;
+
+  /** Shared by everything that makes content used, exclusive for removing what is unused. */
+  private final ReadWriteLock usage = new ReentrantReadWriteLock();
+
+  private DockerReferenceStore references;
+
+  private boolean latestMayChange;
+
+  @Autowired
+  DockerContentFacet(@Qualifier(DockerFormat.NAME) final FormatStoreManager stores) {
+    super(stores);
+    this.stores = stores;
+  }
+
+  @Override
+  protected void doConfigure(final Configuration configuration) throws Exception {
+    super.doConfigure(configuration);
+    references = stores.formatStore(stores().contentStoreName, DockerReferenceDAO.class);
+    latestMayChange = Boolean.TRUE.equals(configuration.attributes(STORAGE).get(LATEST_POLICY));
+  }
+
+  @Override
+  protected void doDelete() throws Exception {
+    if (contentRepositoryId() != null) {
+      references.deleteRepository(contentRepositoryId());
+    }
+    super.doDelete();
+  }
+
+  static Collection<HashAlgorithm> hashing(final DockerDigest digest) {
+    return SHA512.equals(digest.algorithm()) ? List.of(SHA1, SHA256, SHA512) : List.of(SHA1, SHA256);
+  }
+
+  /** @param reference tag or digest */
+  Optional<FluentAsset> manifest(final String image, final String reference) {
+    return assets().path(DockerPath.manifest(image, reference)).find().filter(Asset::hasBlob);
+  }
+
+  /** @return the blob, provided that this image has a reference to it */
+  Optional<FluentAsset> blob(final String image, final String digest) {
+    return references.isLinked(contentRepositoryId(), image, digest) ? storedBlob(digest) : Optional.empty();
+  }
+
+  private Optional<FluentAsset> storedBlob(final String digest) {
+    return assets().path(DockerPath.storedBlob(digest)).find().filter(Asset::hasBlob);
+  }
+
+  /** Keeps a blob that a client has asked about for its next push from being removed as unused in the meantime. */
+  void keepForPush(final String image, final String digest) {
+    references.putUpload(contentRepositoryId(), image, digest);
+  }
+
+  void putBlob(final String image, final DockerDigest digest, final InputStream content) {
+    ensureWritable();
+    try (TempBlob blob = blobs().ingest(content, ContentTypes.APPLICATION_OCTET_STREAM, hashing(digest))) {
+      digest.verify(blob.getHashes());
+      usage.readLock().lock();
+      try {
+        references.putUpload(contentRepositoryId(), image, digest.toString());
+        if (storedBlob(digest.toString()).isEmpty()) {
+          assets().path(DockerPath.storedBlob(digest.toString())).kind(KIND_BLOB).blob(blob).save();
+        }
+      }
+      finally {
+        usage.readLock().unlock();
+      }
+    }
+  }
+
+  /** Gives an image access to a blob of another one. The caller has checked that the user may read that. */
+  boolean mountBlob(final String image, final String digest, final String fromImage) {
+    ensureWritable();
+    usage.readLock().lock();
+    try {
+      if (blob(fromImage, digest).isEmpty()) {
+        return false;
+      }
+      references.putUpload(contentRepositoryId(), image, digest);
+      return true;
+    }
+    finally {
+      usage.readLock().unlock();
+    }
+  }
+
+  /** @param reference tag or digest */
+  DockerDigest putManifest(
+      final String image,
+      final String reference,
+      final String contentType,
+      final byte[] content)
+  {
+    ensureWritable();
+    DockerManifest manifest = DockerManifest.parse(contentType, content);
+    boolean tagged = !DockerDigest.isDigest(reference);
+    DockerDigest digest = DockerDigest.of(tagged ? SHA256 : DockerDigest.parse(reference).algorithm(), content);
+    if (!tagged && !digest.toString().equals(reference)) {
+      throw new DockerException(DIGEST_INVALID, "The manifest does not match its digest");
+    }
+
+    usage.readLock().lock();
+    try {
+      ensureComplete(image, manifest);
+      if (tagged) {
+        Optional<FluentAsset> current = manifest(image, reference);
+        if (current.isPresent()) {
+          if (writePolicy(current.get()) != WritePolicy.ALLOW && digest.toString().equals(digestOf(current.get()))) {
+            return digest; // the same once more, which changes nothing
+          }
+          checkAttachAllowed(current.get());
+        }
+      }
+      references.putManifest(contentRepositoryId(), image, digest.toString(), manifest.references());
+      saveManifest(image, digest.toString(), KIND_MANIFEST, digest, manifest, content);
+      if (tagged) {
+        saveManifest(image, reference, KIND_TAG, digest, manifest, content);
+      }
+      return digest;
+    }
+    finally {
+      usage.readLock().unlock();
+    }
+  }
+
+  private void ensureComplete(final String image, final DockerManifest manifest) {
+    for (String blob : manifest.blobs()) {
+      if (blob(image, blob).isEmpty()) {
+        throw new DockerException(MANIFEST_BLOB_UNKNOWN, "The manifest refers to the unknown blob " + blob);
+      }
+    }
+    for (String child : manifest.manifests()) {
+      if (manifest(image, child).isEmpty()) {
+        throw new DockerException(MANIFEST_BLOB_UNKNOWN, "The index refers to the unknown manifest " + child);
+      }
+    }
+  }
+
+  private void saveManifest(
+      final String image,
+      final String reference,
+      final String kind,
+      final DockerDigest digest,
+      final DockerManifest manifest,
+      final byte[] content)
+  {
+    try (TempBlob blob = blobs().ingest(new BytesPayload(content, manifest.mediaType()), hashing(digest))) {
+      var asset = assets().path(DockerPath.manifest(image, reference)).kind(kind).blob(blob);
+      if (KIND_TAG.equals(kind)) {
+        asset.component(components().name(image).version(reference).getOrCreate());
+      }
+      asset.attributes(DockerFormat.NAME, Map.of(CONTENT_DIGEST, digest.toString())).save();
+    }
+  }
+
+  /** @return whether the image had this blob */
+  boolean deleteBlob(final String image, final String digest) {
+    ensureWritable();
+    return exclusively(() -> {
+      if (blob(image, digest).isEmpty()) {
+        return false;
+      }
+      if (references.isUsedByManifest(contentRepositoryId(), image, digest)) {
+        throw new DockerException(DENIED, "The blob is in use by an image");
+      }
+      // other images may have it too, so its content is left to the clean-up
+      return references.deleteUpload(contentRepositoryId(), image, digest);
+    });
+  }
+
+  /**
+   * Deletes a tag, or a manifest together with all of its tags.
+   *
+   * @param reference tag or digest
+   * @return whether it existed
+   */
+  boolean deleteManifest(final String image, final String reference) {
+    ensureWritable();
+    return exclusively(() -> {
+      Optional<FluentAsset> asset = manifest(image, reference);
+      if (asset.isEmpty()) {
+        return false;
+      }
+      if (DockerDigest.isDigest(reference)) {
+        if (references.isUsedByManifest(contentRepositoryId(), image, reference)) {
+          throw new DockerException(DENIED, "The manifest belongs to an index; delete that first");
+        }
+        for (String tag : tags(image)) {
+          manifest(image, tag).filter(tagged -> reference.equals(digestOf(tagged))).ifPresent(this::delete);
+        }
+      }
+      delete(asset.get());
+      return true;
+    });
+  }
+
+  private void delete(final FluentAsset asset) {
+    repository().facet(ContentMaintenanceFacet.class).deleteAsset(asset);
+  }
+
+  /**
+   * Runs an operation that takes content out of use. Meanwhile nothing can be put to use, such as the same manifest
+   * by a push, which would then lack its references.
+   */
+  <T> T exclusively(final Supplier<T> operation) {
+    usage.writeLock().lock();
+    try {
+      return operation.get();
+    }
+    finally {
+      usage.writeLock().unlock();
+    }
+  }
+
+  /** To be called for every manifest that is deleted, by whatever means. */
+  void manifestDeleted(final String image, final String digest) {
+    references.deleteManifest(contentRepositoryId(), image, digest);
+  }
+
+  boolean isBlobUsed(final String digest) {
+    return references.isUsed(contentRepositoryId(), digest);
+  }
+
+  List<String> tags(final String image) {
+    return components().versions("", image)
+        .stream()
+        .filter(tag -> manifest(image, tag).isPresent())
+        .sorted()
+        .toList();
+  }
+
+  boolean hasImage(final String image) {
+    return components().existsByName("", image);
+  }
+
+  List<String> images() {
+    return components().names("").stream().sorted().toList();
+  }
+
+  static String digestOf(final Asset manifest) {
+    return manifest.attributes(DockerFormat.NAME).get(CONTENT_DIGEST, String.class);
+  }
+
+  private void ensureWritable() {
+    if (getConfiguredWritePolicy() == WritePolicy.DENY) {
+      throw new DockerException(DENIED, "The repository is read-only");
+    }
+  }
+
+  /** What is named by its digest never changes, so that the policy only matters for tags. */
+  @Override
+  protected WritePolicy writePolicy(final Asset asset) {
+    WritePolicy configured = getConfiguredWritePolicy();
+    if (configured != WritePolicy.ALLOW_ONCE) {
+      return configured;
+    }
+    boolean latest = latestMayChange
+        && asset.component().filter(component -> LATEST.equals(component.version())).isPresent();
+    return latest || !KIND_TAG.equals(asset.kind()) ? WritePolicy.ALLOW : configured;
+  }
+
+  /** Media types have been checked while reading the manifest, and guessing them from the content gives others. */
+  @Override
+  protected String determineContentType(final Asset asset, final Blob blob, final boolean strictValidation) {
+    return blob.getHeaders().get(BlobStore.CONTENT_TYPE_HEADER);
+  }
+}

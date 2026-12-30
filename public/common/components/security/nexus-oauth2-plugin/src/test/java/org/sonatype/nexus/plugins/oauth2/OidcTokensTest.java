@@ -105,8 +105,11 @@ class OidcTokensTest
     assertThat(OidcTokens.isToken(tokens.makeApiKey())).isTrue();
   }
 
-  @Test
-  void aTokenSignsItsOwnerInForDownloads() {
+  @ParameterizedTest
+  @ValueSource(strings = {"/repository", "/v2"})
+  void aTokenSignsItsOwnerInForDownloads(final String servletPath) {
+    when(request.getServletPath()).thenReturn(servletPath);
+
     PrincipalCollection principals = signIn("JDoe", token).getPrincipals();
 
     assertThat(principals.getPrimaryPrincipal()).isEqualTo("jdoe");

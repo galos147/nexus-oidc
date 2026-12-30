@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+
+    Sonatype Nexus (TM) Open Source Version
+    Copyright (c) 2008-present Sonatype, Inc.
+    All rights reserved. Includes the third-party code listed at http://links.sonatype.com/products/nexus/oss/attributions.
+
+    This program and the accompanying materials are made available under the terms of the Eclipse Public License Version 1.0,
+    which accompanies this distribution and is available at http://www.eclipse.org/legal/epl-v10.html.
+
+    Sonatype Nexus (TM) Professional Version is available from Sonatype, Inc. "Sonatype" and "Sonatype Nexus" are trademarks
+    of Sonatype, Inc. Apache Maven is a trademark of the Apache Software Foundation. M2eclipse is a trademark of the
+    Eclipse Foundation. All other trademarks are the property of their respective owners.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.sonatype.nexus.repository.docker.DockerReferenceDAO">
+
+  <insert id="createSchema">
+    CREATE TABLE IF NOT EXISTS docker_reference (
+      repository_id INT NOT NULL,
+      image         VARCHAR(255) NOT NULL,
+      digest        VARCHAR(140) NOT NULL,
+      owner         VARCHAR(140) NOT NULL,
+      created       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+      CONSTRAINT pk_docker_reference PRIMARY KEY (repository_id, digest, image, owner),
+      CONSTRAINT uk_docker_reference_owner UNIQUE (repository_id, image, owner, digest)
+    );
+  </insert>
+
+  <insert id="put" databaseId="PostgreSQL">
+    INSERT INTO docker_reference (repository_id, image, digest, owner)
+        VALUES (#{repositoryId}, #{image}, #{digest}, #{owner})
+        ON CONFLICT (repository_id, digest, image, owner) DO UPDATE SET created = CURRENT_TIMESTAMP;
+  </insert>
+
+  <insert id="put" databaseId="H2">
+    MERGE INTO docker_reference (repository_id, image, digest, owner, created)
+        KEY (repository_id, digest, image, owner)
+        VALUES (#{repositoryId}, #{image}, #{digest}, #{owner}, CURRENT_TIMESTAMP);
+  </insert>
+
+  <select id="isLinked" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image});
+  </select>
+
+  <select id="isUsedByManifest" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image}
+        AND owner &lt;&gt; 'upload');
+  </select>
+
+  <select id="isUsed" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM docker_reference WHERE repository_id = #{repositoryId} AND digest = #{digest});
+  </select>
+
+  <delete id="deleteOwner">
+    DELETE FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND image = #{image} AND owner = #{owner};
+  </delete>
+
+  <delete id="deleteUpload">
+    DELETE FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND digest = #{digest} AND image = #{image} AND owner = 'upload';
+  </delete>
+
+  <delete id="deleteUploadsBefore">
+    DELETE FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND owner = 'upload' AND created &lt; #{before};
+  </delete>
+
+  <delete id="deleteRepository">
+    DELETE FROM docker_reference WHERE repository_id = #{repositoryId};
+  </delete>
+
+</mapper>

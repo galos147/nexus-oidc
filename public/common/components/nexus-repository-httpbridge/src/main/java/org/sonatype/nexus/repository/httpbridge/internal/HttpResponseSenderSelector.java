@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
  * @since 3.0
  */
 @Component
-class HttpResponseSenderSelector
+public class HttpResponseSenderSelector
 {
   protected final Logger log = LoggerFactory.getLogger(getClass());
 
