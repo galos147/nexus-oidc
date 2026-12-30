@@ -2,6 +2,21 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
+## Unreleased
+
+### Added
+
+- Docker repositories: hosted, proxy and group, by path or through ports of their own. SSO users log in with their access
+  token. See the [guide](../public/common/components/formats/nexus-repository-docker/README.md).
+- The task *Docker - Delete unused layers*.
+
+### Changed
+
+- Access tokens also work for `/v2`, the address of Docker clients, besides `/repository`.
+- The forms for Docker repositories offer only what this edition supports. In the React version of the classic
+  form, which `nexus.react.repositories` switches on, *Allow anonymous Docker pulls* did the opposite of what it says.
+- The commands that the new UI shows for a Docker image contain the address of this registry.
+
 ## 1.0.0-rc4
 
 ### Changed

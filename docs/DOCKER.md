@@ -65,6 +65,11 @@ The key file looks like this. Set it up before you store secrets, and keep a cop
 {"active": "key1", "keys": [{"id": "key1", "key": "a long random text"}]}
 ```
 
+### Docker repositories
+
+[Docker repositories](../public/common/components/formats/nexus-repository-docker/README.md) work through port 8081. If
+one has a port of its own, publish that as well, for example with `-p 5000:5000`.
+
 ### With fewer rights
 
 The image also runs with a read-only file system and without Linux capabilities. Add these options to `docker run`:

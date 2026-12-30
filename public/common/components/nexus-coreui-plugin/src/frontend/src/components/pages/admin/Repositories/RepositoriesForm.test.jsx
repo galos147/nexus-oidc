@@ -39,7 +39,6 @@ import {getRepositoryUrl, saveRepositoryUrl, deleteRepositoryUrl} from './Reposi
 import {RECIPES_URL} from './facets/GenericFormatConfiguration';
 import {ROUTING_RULES_URL} from './facets/GenericOptionsConfiguration';
 import {genericDefaultValues} from './RepositoryFormDefaultValues';
-import {DOCKER_HUB_URL} from './facets/DockerIndexConfiguration';
 
 jest.mock('@sonatype/nexus-ui-plugin', () => {
   const ExtJS = {
@@ -199,11 +198,11 @@ describe('RepositoriesForm', () => {
       screen.getAllByPlaceholderText(CONNECTORS.HTTPS.PLACEHOLDER)[1],
     getDockerConnectorSamePortsError: () =>
       screen.getAllByText(CONNECTORS.SAME_PORTS_ERROR),
-    getDockerApiVersionCheckbox: () =>
-      screen.getByRole('checkbox', {name: EDITOR.REGISTRY_API_SUPPORT_DESCR}),
+    queryDockerApiVersionCheckbox: () =>
+      screen.queryByRole('checkbox', {name: EDITOR.REGISTRY_API_SUPPORT_DESCR}),
     getDockerAnonimousPullCheckbox: () =>
       screen.getByRole('checkbox', {name: CONNECTORS.ALLOW_ANON_DOCKER_PULL.DESCR}),
-    getDockerWritableRepositorySelect: () => screen.getByLabelText(EDITOR.WRITABLE.LABEL),
+    queryDockerWritableRepositorySelect: () => screen.queryByLabelText(EDITOR.WRITABLE.LABEL),
     getDockerRedeployLatestCheckbox: () => screen.getByLabelText(EDITOR.REDEPLOY_LATEST.DESCRIPTION),
     getDockerRedeployLatestLabel: () => screen.getByText(EDITOR.REDEPLOY_LATEST.DESCRIPTION),
     getUseNexusTruststoreCheckbox: () =>
@@ -211,12 +210,7 @@ describe('RepositoriesForm', () => {
     getUseNexusTruststoreButton: () =>
       screen.getByRole('button', {name: USE_TRUST_STORE.VIEW_CERTIFICATE}),
     getCloseCertificateButton: () => screen.getByText(CLOSE, {selector: 'button'}),
-    getDockerIndexRadioButtons: () => ({
-      registry: screen.getByLabelText(INDEX.OPTIONS.REGISTRY),
-      hub: screen.getByLabelText(INDEX.OPTIONS.HUB),
-      custom: screen.getByLabelText(INDEX.OPTIONS.CUSTOM)
-    }),
-    getDockerIndexUrlInput: () => screen.queryByLabelText(EDITOR.DOCKER.INDEX.URL.LABEL),
+    queryDockerIndex: () => screen.queryByLabelText(INDEX.OPTIONS.HUB),
     getPreemptiveAuthCheckbox: () => {
       const fieldset = screen.queryByRole('group', {name: EDITOR.PRE_EMPTIVE_AUTH.LABEL});
       return fieldset ? within(fieldset).getByRole('checkbox') : null;
@@ -513,8 +507,11 @@ describe('RepositoriesForm', () => {
           subdomain: null
         }
       };
+      repo.docker.forceBasicAuth = true;
 
       await renderViewAndSetRequiredFields(repo);
+
+      userEvent.click(selectors.getDockerAnonimousPullCheckbox()); // no longer allowed
 
       expect(selectors.getDockerRedeployLatestCheckbox()).toBeDisabled();
       await TestUtils.expectToSeeTooltipOnHover(selectors.getDockerRedeployLatestLabel(), EDITOR.REDEPLOY_LATEST.TOOLTIP);
@@ -550,7 +547,9 @@ describe('RepositoriesForm', () => {
         .toBeInTheDocument();
 
       // Verify the checkbox description is improved
-      expect(selectors.getDockerAnonimousPullCheckbox()).toBeInTheDocument();
+      expect(selectors.getDockerAnonimousPullCheckbox()).toBeChecked();
+      userEvent.click(selectors.getDockerAnonimousPullCheckbox());
+      expect(selectors.getDockerAnonimousPullCheckbox()).not.toBeChecked();
 
       // Verify the documentation link is present within the info alert
       await waitFor(() => {
@@ -908,106 +907,6 @@ describe('RepositoriesForm', () => {
       );
     });
 
-    it('adds or removes patterns to the foreign layer url white list', async () => {
-      const repo = {
-        name: "docker-proxy",
-        url: "http://localhost:8081/repository/docker-proxy",
-        online: true,
-        storage: {
-          blobStoreName: "default",
-          strictContentTypeValidation: true,
-          writePolicy: "ALLOW"
-        },
-        cleanup: null,
-        docker: {
-          v1Enabled: false,
-          forceBasicAuth: true,
-          httpPort: null,
-          httpsPort: null,
-          subdomain: null
-        },
-        dockerProxy: {
-          indexType: "REGISTRY",
-          indexUrl: null,
-          cacheForeignLayers: false,
-          foreignLayerUrlWhitelist: [],
-          layerDownloadTimeoutMinutes: null
-        },
-        firewall: {
-          mode: "DISABLED"
-        },
-        proxy: {
-          remoteUrl: "https://test.com",
-          contentMaxAge: 1440,
-          metadataMaxAge: 1440
-        },
-        negativeCache: {
-          enabled: true,
-          timeToLive: 1440
-        },
-        httpClient: {
-          blocked: false,
-          autoBlock: true,
-          connection: {
-            retries: null,
-            userAgentSuffix: null,
-            timeout: null,
-            enableCircularRedirects: false,
-            enableCookies: false,
-            useTrustStore: false
-          },
-          authentication: null
-        },
-        routingRuleName: null,
-        format: "docker",
-        type: "proxy"
-      }
-
-      const patternUrl = '.test.*';
-      const defaultPatternUrl = '.*';
-
-      when(Axios.get).calledWith(getRepositoryUrl(repo.name)).mockResolvedValueOnce({
-        data: repo
-      });
-
-      const {container} = renderView(repo.name);
-
-      await waitForElementToBeRemoved(selectors.queryLoadingMask());
-
-      expect(selectors.getForeignLayerCheckbox()).toBeInTheDocument();
-      expect(selectors.getForeignLayerCheckbox()).not.toBeChecked();
-
-      await userEvent.click(selectors.getForeignLayerCheckbox());
-
-      expect(selectors.getForeignLayerCheckbox()).toBeChecked();
-      expect(screen.getByText(defaultPatternUrl)).toBeInTheDocument();
-
-      await TestUtils.changeField(selectors.getForeignLayerInput, patternUrl);
-
-      await userEvent.click(selectors.getForeignLayerAddButton(container));
-
-      expect(screen.getByText(patternUrl)).toBeInTheDocument();
-
-      await userEvent.click(selectors.getForeignLayerRemoveButton(defaultPatternUrl));
-
-      expect(screen.queryByText(defaultPatternUrl)).not.toBeInTheDocument();
-      expect(selectors.getForeignLayerRemoveButton(patternUrl)).toHaveClass('disabled');
-
-      await userEvent.click(selectors.querySubmitButton());
-
-      expect(Axios.put).toBeCalledWith(
-        `${REST_PUB_URL}docker/proxy/${repo.name}`,
-        mergeDeepRight(repo, {
-          dockerProxy: {
-            cacheForeignLayers: true,
-            foreignLayer: "",
-            foreignLayerUrlWhitelist:[patternUrl]
-          },
-          routingRule: null
-        })
-      );
-    });
-
     it('renders npm proxy fields with correct default values', async () => {
       await renderViewAndSetRequiredFields({format: 'npm', type: 'proxy'});
       expect(selectors.getRemoveQuarantinedCheckbox()).not.toBeChecked();
@@ -1071,14 +970,10 @@ describe('RepositoriesForm', () => {
           subdomain: 'docker-proxy-2'
         },
         dockerProxy: {
-          indexType: 'CUSTOM',
-          indexUrl: 'https://custom.index.com/',
+          indexType: 'REGISTRY',
+          indexUrl: null,
           cacheForeignLayers: false,
-          foreignLayerUrlWhitelist: [],
-          layerDownloadTimeoutMinutes: null
-        },
-        firewall: {
-          mode: 'DISABLED'
+          foreignLayerUrlWhitelist: []
         }
       };
       const certificateDetails = {
@@ -1120,14 +1015,8 @@ describe('RepositoriesForm', () => {
       userEvent.click(selectors.getUseNexusTruststoreButton());
       userEvent.click(selectors.getCloseCertificateButton());
 
-      const indexRadioButtons = selectors.getDockerIndexRadioButtons();
-      expect(indexRadioButtons.registry).toBeChecked();
-      expect(selectors.getDockerIndexUrlInput()).not.toBeInTheDocument();
-      userEvent.click(indexRadioButtons.hub);
-      expect(selectors.getDockerIndexUrlInput()).toBeDisabled();
-      expect(selectors.getDockerIndexUrlInput()).toHaveValue(DOCKER_HUB_URL);
-      userEvent.click(indexRadioButtons.custom);
-      await TestUtils.changeField(selectors.getDockerIndexUrlInput, repo.dockerProxy.indexUrl);
+      expect(selectors.queryDockerIndex()).not.toBeInTheDocument();
+      expect(selectors.queryDockerApiVersionCheckbox()).not.toBeInTheDocument();
       userEvent.click(selectors.getDockerSubdomainCheckbox());
 
       userEvent.click(selectors.getCreateButton());
@@ -1297,54 +1186,11 @@ describe('RepositoriesForm', () => {
     // Note: Docker group repository creation test removed - complex form interaction issues
     // Covered by E2E tests for repository CRUD operations
 
-    it('invalidates form when docker writable repository is not a group member', async () => {
-      const repo = {
-        format: 'docker',
-        type: 'group',
-        name: 'docker-group-1',
-        online: true,
-        storage: {
-          blobStoreName: 'default',
-          strictContentTypeValidation: true
-        },
-        group: {
-          memberNames: ['docker-proxy-1', 'docker-hosted-1'],
-          writableMember: 'docker-hosted-ghost'
-        },
-        docker: {
-          v1Enabled: false,
-          forceBasicAuth: false,
-          httpPort: null,
-          httpsPort: null,
-          subdomain: null
-        }
-      };
+    it('does not offer to push through docker group repositories', async () => {
+      await renderViewAndSetRequiredFields({format: 'docker', type: 'group', name: 'docker-group-1'});
 
-      when(Axios.get).calledWith(getRepositoryUrl(repo.name)).mockResolvedValueOnce({
-        data: repo
-      });
-
-      const consoleErrorSpy = jest.spyOn(global.console, 'error');
-
-      renderView(repo.name);
-
-      await waitForElementToBeRemoved(selectors.queryLoadingMask());
-
-      userEvent.click(selectors.getDockerApiVersionCheckbox());
-
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        EDITOR.WRITABLE.VALIDATION_ERROR(repo.group.writableMember)
-      );
-
-      userEvent.click(selectors.querySubmitButton());
-      expect(selectors.queryFormError(TestUtils.VALIDATION_ERRORS_MESSAGE)).toBeInTheDocument();
-
-      await TestUtils.changeField(
-        selectors.getDockerWritableRepositorySelect,
-        repo.group.memberNames[1]
-      );
-
-      expect(selectors.queryFormError()).not.toBeInTheDocument();
+      expect(selectors.queryDockerWritableRepositorySelect()).not.toBeInTheDocument();
+      expect(selectors.queryDockerApiVersionCheckbox()).not.toBeInTheDocument();
     });
   });
 

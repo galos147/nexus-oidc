@@ -22,37 +22,15 @@ describe('SearchDockerExt', () => {
     SearchFeatureExt.mockClear();
   });
 
-  it('passes os criteria to SearchFeatureExt', () => {
+  it('offers only what this edition indexes', () => {
     render(<SearchDockerExt />);
-    const { criterias } = SearchFeatureExt.mock.calls[0][0];
-    expect(criterias.some(c => c.id === 'attributes.docker.os')).toBe(true);
-  });
-
-  it('passes arch criteria to SearchFeatureExt', () => {
-    render(<SearchDockerExt />);
-    const { criterias } = SearchFeatureExt.mock.calls[0][0];
-    expect(criterias.some(c => c.id === 'attributes.docker.architecture')).toBe(true);
-  });
-
-  it('passes labels criteria to SearchFeatureExt', () => {
-    render(<SearchDockerExt />);
-    const { criterias } = SearchFeatureExt.mock.calls[0][0];
-    expect(criterias.some(c => c.id === 'attributes.docker.labels')).toBe(true);
-  });
-
-  it('passes author criteria to SearchFeatureExt', () => {
-    render(<SearchDockerExt />);
-    const { criterias } = SearchFeatureExt.mock.calls[0][0];
-    expect(criterias.some(c => c.id === 'attributes.docker.author')).toBe(true);
-  });
-
-  it('includes new criteria ids in filter.criterias', () => {
-    render(<SearchDockerExt />);
-    const { filter } = SearchFeatureExt.mock.calls[0][0];
-    const ids = filter.criterias.map(c => c.id);
-    expect(ids).toContain('attributes.docker.os');
-    expect(ids).toContain('attributes.docker.architecture');
-    expect(ids).toContain('attributes.docker.labels');
-    expect(ids).toContain('attributes.docker.author');
+    const { criterias, filter } = SearchFeatureExt.mock.calls[0][0];
+    const ids = [
+      'attributes.docker.imageName',
+      'attributes.docker.imageTag',
+      'assets.attributes.docker.content_digest',
+    ];
+    expect(criterias.map(c => c.id)).toEqual(ids);
+    expect(filter.criterias.map(c => c.id)).toEqual(['format', ...ids]);
   });
 });

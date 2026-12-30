@@ -328,7 +328,6 @@ export function RepositoryForm({
             formData={formData}
             onNestedChange={handleNestedChange}
             errors={errors}
-            repoType={recipe.type}
             isCloud={isCloud}
           />
         )}

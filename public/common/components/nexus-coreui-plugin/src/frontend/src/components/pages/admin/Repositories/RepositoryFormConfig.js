@@ -31,12 +31,10 @@ import VersionPolicyConfiguration from './facets/VersionPolicyConfiguration';
 import NpmConfiguration from './facets/NpmConfiguration';
 import LayoutPolicyConfiguration from './facets/LayoutPolicyConfiguration';
 import RepositoryConnectorsConfiguration from './facets/RepositoryConnectorsConfiguration';
-import RegistryApiSupportConfiguration from './facets/RegistryApiSupportConfiguration';
 import NugetProxyConfiguration from './facets/NugetProxyConfiguration';
 import NugetSymbolServerConfiguration from './facets/NugetSymbolServerConfiguration';
 import NugetHostedConfiguration from './facets/NugetHostedConfiguration';
 import NugetGroupConfiguration from './facets/NugetGroupConfiguration';
-import WritableRepositoryConfiguration from './facets/WritableRepositoryConfiguration';
 import PreEmptiveAuthConfiguration from './facets/PreEmptiveAuthConfiguration';
 import AptDistributionConfiguration from './facets/AptDistributionConfiguration';
 import AptEnforceDistributionConfiguration from './facets/AptEnforceDistributionConfiguration';
@@ -54,9 +52,7 @@ import {
   validateDockerConnectorPort,
   validateDockerIndexUrl,
   validateNugetQueryCacheItemMaxAge,
-  validateWritableMember,
-  validateDockerSubdomain,
-  validateLayerDownloadTimeout
+  validateDockerSubdomain
 } from './RepositoryFormValidators';
 
 import {mergeDeepRight} from 'ramda';
@@ -289,8 +285,6 @@ const repositoryFormats = {
   docker_proxy: {
     facets: [
       RepositoryConnectorsConfiguration,
-      RegistryApiSupportConfiguration,
-      FirewallConfiguration,
       ...genericFacets.proxy
     ],
     defaultValues: {
@@ -306,11 +300,7 @@ const repositoryFormats = {
         indexType: DOCKER_INDEX_TYPES.registry,
         indexUrl: null,
         cacheForeignLayers: false,
-        foreignLayerUrlWhitelist: [],
-        layerDownloadTimeoutMinutes: null
-      },
-      firewall: {
-        mode: 'DISABLED'
+        foreignLayerUrlWhitelist: []
       }
     },
     validators: (data) => ({
@@ -321,15 +311,13 @@ const repositoryFormats = {
         subdomain: validateDockerSubdomain(data)
       },
       dockerProxy: {
-        indexUrl: validateDockerIndexUrl(data),
-        layerDownloadTimeoutMinutes: validateLayerDownloadTimeout(data)
+        indexUrl: validateDockerIndexUrl(data)
       }
     })
   },
   docker_hosted: {
     facets: [
       RepositoryConnectorsConfiguration,
-      RegistryApiSupportConfiguration,
       ...genericFacets.hosted
     ],
     defaultValues: {
@@ -345,6 +333,7 @@ const repositoryFormats = {
       }
     },
     validators: (data) => ({
+      ...genericValidators.hosted(data),
       docker: {
         httpPort: validateDockerConnectorPort(data, 'httpPort'),
         httpsPort: validateDockerConnectorPort(data, 'httpsPort'),
@@ -355,14 +344,10 @@ const repositoryFormats = {
   docker_group: {
     facets: [
       RepositoryConnectorsConfiguration,
-      RegistryApiSupportConfiguration,
-      ...genericFacets.group,
-      WritableRepositoryConfiguration
+      ...genericFacets.group
     ],
     defaultValues: {
-      ...mergeDeepRight(genericDefaultValues.group, {
-        group: {writableMember: null}
-      }),
+      ...genericDefaultValues.group,
       docker: {
         httpPort: null,
         httpsPort: null,
@@ -372,9 +357,7 @@ const repositoryFormats = {
       }
     },
     validators: (data) => ({
-      ...mergeDeepRight(genericValidators.group(data), {
-        group: {writableMember: validateWritableMember(data)}
-      }),
+      ...genericValidators.group(data),
       docker: {
         httpPort: validateDockerConnectorPort(data, 'httpPort'),
         httpsPort: validateDockerConnectorPort(data, 'httpsPort'),

@@ -24,10 +24,29 @@
 | Unauthorised administration | `nexus:*` on every operation, anti-CSRF token | `SsoAdministrationResourceTest.everyOperationTakesAnAdministrator`, `SsoAdministrationIT.onlyAdministratorsGetIn`, `otherSitesCannotUseAnAdministratorsSession` |
 | Administrator rights given by mistake | Preview and confirmation for every role that leads to them | `OidcPrivilegedRolesTest`, `OidcAdministrationTest`, `SsoAdministrationIT.rolesThatRunScriptsNeedConfirmation` |
 | Client secret read back or sent elsewhere | Never returned; a new issuer needs a new secret; the connection test sends none | `SsoAdministrationResourceTest`, `OidcSettingsTest`, `SsoAdministrationIT.settingsAreSavedWithoutEverShowingTheSecret` |
-| Stolen access token | Repositories only, expires, revocable, bound to username and account | `OidcTokensTest`, `SsoAdministrationIT.aTokenDownloadsAndDoesNothingElse` |
+| Stolen access token | Repositories only (`/repository`, and `/v2` for Docker), expires, revocable, bound to username and account | `OidcTokensTest`, `SsoAdministrationIT.aTokenDownloadsAndDoesNothingElse` |
 | Lockout | Enabling needs an active local administrator; nobody disables or deletes themselves | `OidcAdministrationTest` |
 | Finding out why an account is refused | One message for every lack of access | `OidcServletTest.everyLackOfAccessLooksTheSame` |
 | Redirect after logout to another site | Only the configured address is used, and the provider checks it | `OidcServletTest.logoutEndsTheSessionAtTheProviderToo` |
+
+## Docker repositories
+
+| Threat | Protection | Test |
+|---|---|---|
+| A login that outlives the account | Own tokens, valid for 5 minutes, that only say who the user is; the account and its rights are checked at each request | `DockerTokensTest`, `SsoAdministrationIT.aTokenWorksWithDockerToo` |
+| A Docker token used elsewhere, or to get another one | Accepted below `/v2` only, and not at `/v2/token` | `aTokenWorksWithDockerToo`, script |
+| Layers of images that a user may not read | A layer is served only through an image that refers to it. Foreign layers do not count, and in a proxy the other registry has to confirm it | `DockerReferenceDAOTest`, `DockerRestoreTest`, script |
+| Forged content | Every digest is verified, for uploads and for what a proxy gets | OCI conformance suite, `DockerUpstreamTest` |
+| Password of the other registry sent elsewhere | Only the registry and its token service get it, never the target of a redirect; no step back from https to http | `DockerUpstreamTest` |
+| A proxy used to reach internal addresses | Nexus' own protection applies to the registry, to redirects and to the token service | `DockerUpstreamTest.doesNotFollowToForbiddenHosts` |
+| The port of a repository as a way to the UI or REST API | It answers to `/v2` only | script |
+| Uploads taken over by others | An upload belongs to its user, repository and image | `DockerUploadsTest.nobodyElseCanContinueAnUpload` |
+| Clean-up that breaks images | Only what nothing refers to and is older than 24 hours, locked against pushes | script, see TEST_REPORT.md |
+
+*Script* means a check against a running Nexus that is not part of the repository; see [TEST_REPORT.md](TEST_REPORT.md).
+
+Whoever may read a group gets what is in its members, as with other formats. A name or password for another registry goes
+to its token service, which the registry itself names.
 
 ## Why not `response_mode=form_post`
 

@@ -123,3 +123,38 @@ ZAP did not examine the UI as a signed-in user. It was while preparing it that t
 | In Chrome, both user interfaces | sign-in, all tabs, the connection test, the token page and the warning about unsaved changes work |
 
 The alignment of some buttons was changed after the UI tests, and checked in Chrome only.
+
+# Docker repositories (after 1.0.0-rc4)
+
+2026-12-30, in Linux containers on Docker 29, JDK 25, H2 database. The programs that talk to Nexus here are Docker's own
+client, the conformance suite of the Open Container Initiative, and scripts that are not part of the repository.
+
+| What | Result |
+|---|---|
+| `nexus-repository-docker` | 63 passed |
+| `nexus-oauth2-plugin` with Keycloak (`KeycloakLoginIT`, `SsoAdministrationIT`) | all passed, with a new test for access tokens and Docker |
+| `nexus-oauth2-plugin` 318, `nexus-repository-maven` 2132, `-apt` 267, `-raw` 152, `nexus-repository-httpbridge` 86, `nexus-spring` 29 | no failures |
+| OCI distribution conformance 1.1.1 | 69 passed, 5 failed, 5 skipped. All 5 failures concern the referrers API, which is not supported |
+| Classic UI, `nexus-coreui-plugin` | 2144 passed, 3 skipped |
+| Shared UI, `nexus-ui-plugin` | 14 561 passed, 2 skipped; 9 failures in `DetailPanel.test.tsx`, those of upstream; one outdated Docker test, corrected afterwards. After the last change only the 2745 tests of the search pages were repeated, and passed |
+
+With Docker's client: login; push, pull and run by path and through a port; an image for amd64 and arm64 built with
+`buildx`; a layer of 1.1 GB with a verified checksum; images of Docker Hub and Quay through proxies; a local image and one of
+Docker Hub through a group, which refuses a push.
+
+By script: wrong passwords, a user who may only read, a user limited to one image, anonymous access on and off; a proxy whose
+registry cannot be reached; a restart; the task for unused layers and cleanup policies, with content made three days older
+in the database; the REST API with what the forms of the UI send; a list of 15,000 tags, given out by a registry 100 at a time.
+
+In Chrome: the classic pages of a proxy, a group and a new hosted repository, with saving a proxy; the page of a proxy in the
+new UI and its pull command; browsing in the classic UI.
+
+The features were compared with Sonatype's public documentation. Sonatype's own programs were not examined.
+
+Found by these tests, and fixed: the password for another registry could reach the target of a redirect; a layer in the
+cache of a proxy could be read through a manifest that the other registry had not confirmed; the classic page of a
+Docker proxy did not open; of an image with very many tags, a proxy could leave some out; the pull
+command of the new UI named no registry, so that Docker would have asked Docker Hub.
+
+Not tested: PostgreSQL, taking over the data of an older version, registries other than Docker Hub and Quay, HTTPS ports with a
+real certificate, load, the restore of blobs, which nothing in this edition starts.

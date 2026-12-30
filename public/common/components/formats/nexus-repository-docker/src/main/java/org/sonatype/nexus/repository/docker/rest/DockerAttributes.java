@@ -13,6 +13,7 @@
 package org.sonatype.nexus.repository.docker.rest;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
@@ -20,10 +21,13 @@ import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
- * How clients reach a Docker repository.
+ * How clients reach a Docker repository. They can always do so by its name in the path, so {@code pathEnabled} does not
+ * matter.
  */
+@JsonIgnoreProperties("pathEnabled")
 public class DockerAttributes
 {
   @Schema(description = "Whether clients have to log in even if Nexus allows anonymous access", example = "true")
@@ -44,17 +48,23 @@ public class DockerAttributes
   @AssertFalse(message = "Version 1 of the registry API is not supported")
   private final Boolean v1Enabled;
 
+  @Schema(description = "Not supported; can only be empty")
+  @Size(max = 0, message = "Subdomains are not supported")
+  private final String subdomain;
+
   @JsonCreator
   public DockerAttributes(
       @JsonProperty("forceBasicAuth") final Boolean forceBasicAuth,
       @JsonProperty("httpPort") @Nullable final Integer httpPort,
       @JsonProperty("httpsPort") @Nullable final Integer httpsPort,
-      @JsonProperty("v1Enabled") @Nullable final Boolean v1Enabled)
+      @JsonProperty("v1Enabled") @Nullable final Boolean v1Enabled,
+      @JsonProperty("subdomain") @Nullable final String subdomain)
   {
     this.forceBasicAuth = forceBasicAuth;
     this.httpPort = httpPort;
     this.httpsPort = httpsPort;
     this.v1Enabled = v1Enabled;
+    this.subdomain = subdomain;
   }
 
   public Boolean getForceBasicAuth() {
@@ -71,5 +81,9 @@ public class DockerAttributes
 
   public Boolean getV1Enabled() {
     return v1Enabled;
+  }
+
+  public String getSubdomain() {
+    return subdomain;
   }
 }

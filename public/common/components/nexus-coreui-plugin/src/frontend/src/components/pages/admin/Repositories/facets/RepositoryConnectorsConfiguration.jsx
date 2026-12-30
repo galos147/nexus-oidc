@@ -97,7 +97,8 @@ export default function RepositoryConnectorsConfiguration({parentMachine}) {
       >
         <NxCheckbox
           {...FormUtils.checkboxProps('docker.forceBasicAuth', parentState)}
-          onChange={FormUtils.handleUpdate('docker.forceBasicAuth', sendParent)}
+          isChecked={!parentState.context.data.docker?.forceBasicAuth}
+          onChange={(allowed) => sendParent({type: 'UPDATE', name: 'docker.forceBasicAuth', value: !allowed})}
         >
           {CONNECTORS.ALLOW_ANON_DOCKER_PULL.DESCR}
         </NxCheckbox>

@@ -36,3 +36,4 @@ Status: Pending, In Progress, Blocked, Completed. A task is completed only with 
 | DOC-002 | Architecture documentation | Completed | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) |
 | REL-001 | Repository check | Completed | No real credential in any commit; licence headers complete; [THIRD_PARTY.md](THIRD_PARTY.md); `yarn.lock` added so that a clone builds |
 | REL-002 | Release candidate | Completed | [RELEASE_NOTES.md](RELEASE_NOTES.md), [CHANGELOG.md](CHANGELOG.md) |
+| DOCKER-001 | Docker repositories: hosted, proxy, group | Completed | [Guide](../public/common/components/formats/nexus-repository-docker/README.md); 63 unit tests, `aTokenWorksWithDockerToo` end to end, OCI conformance; [TEST_REPORT.md](TEST_REPORT.md) |

@@ -13,15 +13,18 @@
 package org.sonatype.nexus.repository.docker.rest;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
+import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.Pattern;
 
 /**
  * The index of a Docker proxy repository. It has no effect here, as pulling needs none, but the forms and existing
  * scripts have it.
  */
+@JsonIgnoreProperties({"foreignLayerUrlWhitelist", "layerDownloadTimeoutMinutes"})
 public class DockerProxyAttributes
 {
   @Schema(description = "Kept for existing scripts; has no effect", allowableValues = {"HUB", "REGISTRY", "CUSTOM"},
@@ -32,13 +35,19 @@ public class DockerProxyAttributes
   @Schema(description = "Kept for existing scripts; has no effect")
   private final String indexUrl;
 
+  @Schema(description = "Not supported; can only be false", example = "false")
+  @AssertFalse(message = "Foreign layers are not cached")
+  private final Boolean cacheForeignLayers;
+
   @JsonCreator
   public DockerProxyAttributes(
       @JsonProperty("indexType") @Nullable final String indexType,
-      @JsonProperty("indexUrl") @Nullable final String indexUrl)
+      @JsonProperty("indexUrl") @Nullable final String indexUrl,
+      @JsonProperty("cacheForeignLayers") @Nullable final Boolean cacheForeignLayers)
   {
     this.indexType = indexType;
     this.indexUrl = indexUrl;
+    this.cacheForeignLayers = cacheForeignLayers;
   }
 
   public String getIndexType() {
@@ -47,5 +56,9 @@ public class DockerProxyAttributes
 
   public String getIndexUrl() {
     return indexUrl;
+  }
+
+  public Boolean getCacheForeignLayers() {
+    return cacheForeignLayers;
   }
 }

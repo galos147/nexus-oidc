@@ -24,8 +24,6 @@ import {
 
 import UIStrings from '../../../../../constants/UIStrings';
 
-import DockerIndexConfiguration from './DockerIndexConfiguration';
-import DockerForeignLayerConfiguration from './DockerForeignLayerConfiguration';
 
 const {EDITOR} = UIStrings.REPOSITORIES;
 
@@ -92,10 +90,6 @@ export default function GenericProxyConfiguration({parentMachine}) {
         {...FormUtils.checkboxProps('httpClient.connection.useTrustStore', parentState)}
         onChange={FormUtils.handleUpdate('httpClient.connection.useTrustStore', sendParent)}
       />
-
-      {format === 'docker' && <DockerIndexConfiguration parentMachine={parentMachine} />}
-
-      {format === 'docker' && type === 'proxy' && <DockerForeignLayerConfiguration parentMachine={parentMachine} />}
 
       {isReplicationEnabled && formatReplicationSupported && (
         <>

@@ -22,15 +22,14 @@
 Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
   extend: 'Ext.form.FieldContainer',
   alias: 'widget.nx-coreui-repository-docker-connector-facet',
-  requires: ['NX.I18n', 'NX.State'],
+  requires: ['NX.I18n'],
 
   /**
    * @override
    */
   initComponent: function () {
-    var me = this,
-      subdomainVisibility = NX.State.isLicensedEdition();
-    // Remove repositoryName lookup here, as the form/field may not exist yet
+    var me = this;
+
     me.items = [
       {
         xtype: 'fieldset',
@@ -57,93 +56,7 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
             ],
           },
           {
-            xtype: 'panel',
-            itemId: 'warning',
-            ui: 'nx-drilldown-message',
-            cls: 'nx-drilldown-warning',
-            iconCls: NX.Icons.cls('drilldown-warning', 'x16'),
-            title:
-              '<span style="font-weight:normal;">' +
-              NX.I18n.get('Repository_Facet_Docker_PathEnabled_WarningText') +
-              '</span>',
-            hidden: true, // Hide by default, show only in edit
-            margin: '8 0 4 0', // 10px top and bottom margin
-          },
-          {
-            xtype: 'radiogroup',
-            itemId: 'dockerRoutingMode',
-            fieldLabel: '',
-            columns: 1,
-            vertical: true,
-            items: [
-              {
-                boxLabel:
-                  NX.I18n.get('Repository_Facet_Docker_PathEnabled_FieldLabel') +
-                  '<br>' +
-                  NX.I18n.get('Repository_Facet_Docker_PathEnabled_HelpText'),
-                name: 'attributes.docker.pathEnabled',
-                inputValue: 'true',
-              },
-              {
-                boxLabel:
-                  NX.I18n.get('Repository_Facet_Docker_OtherConnectors_FieldLabel') +
-                  '<br>' +
-                  NX.I18n.get('Repository_Facet_Docker_OtherConnectors_HelpText'),
-                name: 'attributes.docker.pathEnabled',
-                inputValue: 'false',
-              },
-            ],
-            listeners: {
-              change: function (group, newValue) {
-                var form = group.up('form');
-                updateConnectorFields(form, newValue['attributes.docker.pathEnabled']);
-              },
-              afterRender: function () {
-                var group = this;
-                var form = group.up('form');
-                var nameField = form && form.down('#name');
-                var repoName = nameField ? nameField.getValue() : 'repo-name';
-                var isCreateMode = !repoName || repoName.trim() === '';
-                var items = group.items.items;
-                items.forEach(function (item) {
-                  if (item.boxLabel && item.boxLabel.indexOf('{{repoName}}') !== -1) {
-                    item.setBoxLabel(item.boxLabel.replace('{{repoName}}', repoName || 'repo-name'));
-                  }
-                });
-                var value = group.getValue()['attributes.docker.pathEnabled'];
-                // Ensure value is explicitly 'true' or 'false'; default to 'true' otherwise
-                if (!['true', 'false'].includes(value)) {
-                  // If not explicit, default based on mode:
-                  // - Create mode: default to 'true' (path-based routing)
-                  // - Edit mode: default to 'false' to preserve existing repos with alternate access methods
-                  //   (repos may have no connectors configured if using reverse proxy, subdomain or ports.)
-                  value = isCreateMode ? 'true' : 'false';
-
-                  group.setValue({ 'attributes.docker.pathEnabled': value });
-                  // Reset the original value of the radiogroup to ensure that the newly set default value
-                  // is treated as the initial state. This helps maintain consistency in form validation
-                  // and dirty state tracking.
-                  if (typeof group.resetOriginalValue === 'function') {
-                    group.resetOriginalValue();
-                  }
-                }
-                updateConnectorFields(form, value);
-              },
-            },
-          },
-          subdomainVisibility
-            ? {
-                xtype: 'fieldcontainer',
-                style: 'margin-left: 23px;',
-                fieldLabel: NX.I18n.get('Repository_Facet_Docker_Subdomain_FieldLabel'),
-                helpText: NX.I18n.get('Repository_Facet_Docker_Subdomain_HelpText'),
-                layout: 'hbox',
-                items: [me.createCheckbox('subdomain'), me.createSubdomain('subdomain')],
-              }
-            : undefined,
-          {
             xtype: 'fieldcontainer',
-            style: 'margin-left: 23px;',
             fieldLabel: NX.I18n.get('Repository_Facet_DockerConnectorFacet_HttpPort_FieldLabel'),
             helpText: NX.I18n.get('Repository_Facet_DockerConnectorFacet_HttpPort_HelpText'),
             layout: 'hbox',
@@ -151,7 +64,6 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
           },
           {
             xtype: 'fieldcontainer',
-            style: 'margin-left: 23px;',
             fieldLabel: NX.I18n.get('Repository_Facet_DockerConnectorFacet_HttpsPort_FieldLabel'),
             helpText: NX.I18n.get('Repository_Facet_DockerConnectorFacet_HttpsPort_HelpText'),
             layout: 'hbox',
@@ -178,33 +90,6 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
         ],
       },
     ];
-
-    // Helper to update connector field states
-    function updateConnectorFields(form, isPathEnabled) {
-      var subdomainCheckbox = form.down('#subdomainEnabled');
-      var subdomainField = form.down('#subdomainPort');
-      var httpCheckbox = form.down('#httpEnabled');
-      var httpsCheckbox = form.down('#httpsEnabled');
-      var httpPortField = form.down('#httpPort');
-      var httpsPortField = form.down('#httpsPort');
-      if (isPathEnabled === 'true') {
-        if (subdomainVisibility) {
-          subdomainCheckbox.setDisabled(true);
-          subdomainCheckbox.setValue(false);
-        }
-        httpCheckbox.setDisabled(true);
-        httpCheckbox.setValue(false);
-        httpsCheckbox.setDisabled(true);
-        httpsCheckbox.setValue(false);
-        subdomainField && subdomainField.setValue('');
-        httpPortField && httpPortField.setValue('');
-        httpsPortField && httpsPortField.setValue('');
-      } else {
-        subdomainVisibility && subdomainCheckbox.setDisabled(false);
-        httpCheckbox.setDisabled(false);
-        httpsCheckbox.setDisabled(false);
-      }
-    }
 
     Ext.override(me.up('form'), {
       doGetValues: function (values) {
@@ -241,11 +126,6 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
             if (newPrefix === 'attributes.docker.forceBasicAuth') {
               value = !value;
             }
-            // Coerce pathEnabled to string for radiogroup
-            if (newPrefix === 'attributes.docker.pathEnabled') {
-              value = String(value);
-            }
-
             if (Ext.isObject(value)) {
               process(value, newPrefix);
             } else {
@@ -255,19 +135,6 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
         };
 
         process(values);
-        // Show warning panel only in edit mode (when doSetValues is called)
-        var form = this;
-        var warningPanel = form.down && form.down('#warning');
-        if (warningPanel) {
-          warningPanel.show();
-        }
-        // Update connector fields visibility based on the actual pathEnabled value from backend
-        // This must happen after doSetValues (not afterRender) because afterRender fires before data is loaded
-        var routingGroup = form.down && form.down('#dockerRoutingMode');
-        if (routingGroup) {
-          var pathEnabledValue = routingGroup.getValue()['attributes.docker.pathEnabled'];
-          updateConnectorFields(form, pathEnabledValue);
-        }
       },
     });
 
@@ -322,7 +189,7 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
       name: 'attributes.docker.' + type + 'Port',
       itemId: type + 'Port',
       minValue: 1,
-      maxValue: 65536,
+      maxValue: 65535,
       allowDecimals: false,
       allowExponential: false,
       allowBlank: false,
@@ -340,39 +207,6 @@ Ext.define('NX.coreui.view.repository.facet.DockerConnectorFacet', {
           if (this.getValue() && !checkbox.getValue()) {
             checkbox.setValue(true);
             checkbox.resetOriginalValue();
-          }
-        },
-      },
-    };
-  },
-
-  createSubdomain: function (type) {
-    return {
-      xtype: 'textfield',
-      name: 'attributes.docker.subdomain',
-      itemId: type + 'Port',
-      allowBlank: false,
-      disabled: true,
-      width: 560,
-      vtype: 'nx-subdomain',
-      style: {
-        marginLeft: '5px',
-      },
-      listeners: {
-        /**
-         * Check the checkbox if subdomain has value.
-         */
-        change: function () {
-          var checkbox = this.up('form').down('#' + type + 'Enabled');
-          if (this.getValue() && !checkbox.getValue()) {
-            checkbox.setValue(true);
-            checkbox.resetOriginalValue();
-          }
-        },
-        enable: function () {
-          if (this.getValue() === '') {
-            const repositoryName = this.up('form').down('#name').value;
-            this.setValue(repositoryName);
           }
         },
       },

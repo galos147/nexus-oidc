@@ -133,9 +133,7 @@ describe('searchMachine', () => {
       { format: 'terraform', filterId: 'provider', expectedApiParam: 'terraform.provider' },
       // Terraform terraformName maps to 'terraform.name', NOT 'terraform.terraformName' (NEXUS-55107)
       { format: 'terraform', filterId: 'terraformName', expectedApiParam: 'terraform.name' },
-      // Docker os / architecture / labels / author (NEXUS-55107) — id matches unprefixed API leaf
-      { format: 'docker', filterId: 'os', expectedApiParam: 'docker.os' },
-      { format: 'docker', filterId: 'architecture', expectedApiParam: 'docker.architecture' },
+      { format: 'docker', filterId: 'contentDigest', expectedApiParam: 'docker.contentDigest' },
       // Conan nested-path filter ids are camelCased so the dots in the API param
       // don't leak into the filter id (NEXUS-55107).  settings.* ids drop the
       // 'settings' prefix — the file's dominant convention is bare format-scoped
@@ -243,14 +241,13 @@ describe('searchMachine', () => {
       service.stop();
     });
 
-    it('Docker declares generics plus layerId, contentDigest, os, architecture, labels, author', () => {
+    it('Docker declares generics plus contentDigest', () => {
       const service = startMachine();
       service.send({ type: 'SELECT_FORMAT', format: 'docker' });
       const meta = getActiveFormatMeta(service.getSnapshot());
 
       expect(meta!.customFilters.map((f) => f.id)).toEqual([
-        'group', 'name', 'version', 'layerId', 'contentDigest',
-        'os', 'architecture', 'labels', 'author',
+        'group', 'name', 'version', 'contentDigest',
       ]);
 
       service.stop();

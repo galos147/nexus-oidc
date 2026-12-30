@@ -149,18 +149,8 @@ export default {
   DOCKER: {
     REGISTRY: {
       title: 'Docker Registry API Support',
-      description: 'Configure Docker registry connector and authentication settings',
-    },
-    INDEX: {
-      title: 'Docker Index',
-      description: 'Configure how this proxy repository connects to the Docker registry index',
-    },
-    ROUTING_MODE: {
-      label: 'Routing Mode',
-      helpText:
-        'Path-based routing uses the repository name in the URL path. Connectors use dedicated ports or subdomains.',
-      PATH_BASED: 'Use path-based routing',
-      CONNECTORS: 'Use connectors (ports and/or subdomain)',
+      description:
+        'Docker clients reach this repository as host/repository-name. With a port of its own, the repository name is not needed.',
     },
     HTTP_CONNECTOR: {
       label: 'HTTP Connector',
@@ -176,40 +166,9 @@ export default {
       placeholder: 'e.g., 8083',
       suggestPort: 'Suggest available port',
     },
-    SUBDOMAIN: {
-      label: 'Subdomain',
-      helpText:
-        'Use the specified subdomain to access this Docker repository. Only used when behind a reverse proxy with subdomain-based routing.',
-      placeholder: 'e.g., docker-hosted',
-    },
     FORCE_BASIC_AUTH: {
       label: 'Force Basic Authentication',
       description: 'Require authentication even for anonymous access (docker login required for pull)',
-    },
-    V1_ENABLED: {
-      label: 'Enable Docker V1 API',
-      description: 'Allow clients to use the V1 API to interact with this repository',
-    },
-    INDEX_TYPE: {
-      label: 'Docker Index',
-      helpText: 'Type of Docker Index',
-      USE_HUB: 'Use Docker Hub',
-      USE_PROXY: 'Use proxy registry (specified in Remote URL)',
-      CUSTOM: 'Custom index',
-    },
-    INDEX_URL: {
-      label: 'Index URL',
-      helpText: 'Location of Docker Index',
-      placeholder: 'https://index.example.com',
-    },
-    CACHE_FOREIGN_LAYERS: {
-      label: 'Allow Nexus Repository Manager to download and cache foreign layers',
-      description: 'Cache foreign layers (layers stored on a different server) in this proxy repository',
-    },
-    FOREIGN_LAYER_WHITELIST: {
-      label: 'Foreign Layer URL Whitelist',
-      helpText: 'Regular expressions of foreign layer URLs to allow (one per line). Leave empty to allow all.',
-      placeholder: 'https://example.com/.*',
     },
   },
 

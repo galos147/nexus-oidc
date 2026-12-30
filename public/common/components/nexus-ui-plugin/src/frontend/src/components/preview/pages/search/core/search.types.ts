@@ -210,6 +210,8 @@ export interface GAAsset {
    * Download URL.
    */
   readonly downloadUrl: string;
+  /** Host, port and path under which Docker clients reach the repository of the asset. */
+  readonly registryUrl?: string;
 
   /**
    * MIME content type, despite the name (e.g., "application/java-archive"). Both mappers

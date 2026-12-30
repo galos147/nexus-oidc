@@ -464,54 +464,19 @@ export const FORMAT_FILTERS: Record<SearchFormat, FormatFilterConfig> = {
 
   // Docker - imageName/imageTag alias generic name/version.
   // The old imageName/imageTag rows are deleted; aliasLabels relabels the
-  // generic inputs.  Distinct fields (layerId, contentDigest, os, architecture,
-  // labels, author) remain — os/architecture/labels/author added for NEXUS-55107.
+  // generic inputs.  Only the content digest remains, as this edition's Docker
+  // format does not index layers and image configurations.
   docker: {
     format: FORMATS.docker,
     filters: [
       REPOSITORY_FILTER,
       ...GENERIC_FILTERS,
       {
-        id: 'layerId',
-        label: 'Layer ID',
-        type: 'text',
-        apiParam: 'docker.layerId',
-        placeholder: 'SHA256 hash',
-      },
-      {
         id: 'contentDigest',
         label: 'Content Digest',
         type: 'text',
         apiParam: 'docker.contentDigest',
         placeholder: 'sha256:...',
-      },
-      {
-        id: 'os',
-        label: 'OS',
-        type: 'text',
-        apiParam: 'docker.os',
-        placeholder: 'e.g., linux',
-      },
-      {
-        id: 'architecture',
-        label: 'Architecture',
-        type: 'text',
-        apiParam: 'docker.architecture',
-        placeholder: 'e.g., amd64',
-      },
-      {
-        id: 'labels',
-        label: 'Labels',
-        type: 'text',
-        apiParam: 'docker.labels',
-        placeholder: 'e.g., maintainer=team',
-      },
-      {
-        id: 'author',
-        label: 'Author',
-        type: 'text',
-        apiParam: 'docker.author',
-        placeholder: 'Image author',
       },
     ],
     aliasLabels: { name: 'Image Name', version: 'Image Tag' },

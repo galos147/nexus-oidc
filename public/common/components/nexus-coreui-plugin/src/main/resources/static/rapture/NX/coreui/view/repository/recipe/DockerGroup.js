@@ -27,8 +27,7 @@ Ext.define('NX.coreui.view.repository.recipe.DockerGroup', {
   requires: [
     'NX.coreui.view.repository.facet.StorageFacet',
     'NX.coreui.view.repository.facet.GroupFacet',
-    'NX.coreui.view.repository.facet.DockerConnectorFacet',
-    'NX.coreui.view.repository.facet.DockerV1Facet'
+    'NX.coreui.view.repository.facet.DockerConnectorFacet'
   ],
 
   /**
@@ -39,13 +38,10 @@ Ext.define('NX.coreui.view.repository.recipe.DockerGroup', {
 
     me.items = [
       {xtype: 'nx-coreui-repository-docker-connector-facet'},
-      {xtype: 'nx-coreui-repository-docker-v1-facet'},
       {xtype: 'nx-coreui-repository-storage-facet'},
       {
         xtype: 'nx-coreui-repository-group-facet',
-        format: 'docker',
-        supportsGroupWrite: true,
-        helpHint: NX.I18n.get('GroupDeployment_Docker_Help')
+        format: 'docker'
       }
     ];
 

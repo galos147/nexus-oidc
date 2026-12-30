@@ -431,13 +431,11 @@ describe('SearchSidebar', () => {
       expect(screen.getByLabelText('Group')).toBeInTheDocument();
       expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Version')).not.toBeInTheDocument();
-      // NEXUS-55107: OS, Architecture, Labels, Author advanced filters
-      expect(screen.getByLabelText('Layer ID')).toBeInTheDocument();
       expect(screen.getByLabelText('Content Digest')).toBeInTheDocument();
-      expect(screen.getByLabelText('OS')).toBeInTheDocument();
-      expect(screen.getByLabelText('Architecture')).toBeInTheDocument();
-      expect(screen.getByLabelText('Labels')).toBeInTheDocument();
-      expect(screen.getByLabelText('Author')).toBeInTheDocument();
+      // not indexed by the Docker format of this edition
+      for (const label of ['Layer ID', 'OS', 'Architecture', 'Labels', 'Author']) {
+        expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      }
     });
 
     it('renders generics plus Conan advanced filters (NEXUS-55107)', () => {

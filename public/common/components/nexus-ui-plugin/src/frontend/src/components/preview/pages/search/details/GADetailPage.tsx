@@ -472,6 +472,7 @@ export function GADetailPage({ gaId: gaIdParam, version }: GADetailPageProps) {
                     selectedRepository={selectedRepository}
                     repoRows={repoRows}
                     versionLastUpdated={versionLastUpdated}
+                    versionAssets={assets}
                   />
                 </Tabs.Content>
 

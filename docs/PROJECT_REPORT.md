@@ -135,7 +135,8 @@ with an unreachable provider was checked by script, not by an automated test. De
 - Usernames are ASCII and stay as they were at the first login.
 - After several wrong passwords Nexus blocks a username for a while, also for tokens.
 - The stock *Users* page can still disable the last local administrator; diagnostics report it.
-- The open source edition supports the formats Maven, raw and APT only. This project adds no formats.
+- The open source edition supports the formats Maven, raw and APT only. This project adds [Docker](../public/common/components/formats/nexus-repository-docker/README.md)
+  after 1.0.0-rc4, which this report does not cover.
 - Not done: independent security review, load test, trial upgrade of real data.
 - The repository is public. "Sonatype" and "Nexus" are trademarks of Sonatype; get legal advice before offering it to
   others.

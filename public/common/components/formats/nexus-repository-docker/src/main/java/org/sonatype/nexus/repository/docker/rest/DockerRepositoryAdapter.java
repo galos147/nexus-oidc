@@ -93,13 +93,13 @@ public class DockerRepositoryAdapter
     Map<String, Integer> ports = DockerConnectorFacet.ports(configuration);
     Object forceBasicAuth = configuration.attributes(DockerFormat.NAME).get("forceBasicAuth");
     return new DockerAttributes(
-        Boolean.TRUE.equals(forceBasicAuth), ports.get("httpPort"), ports.get("httpsPort"), false);
+        Boolean.TRUE.equals(forceBasicAuth), ports.get("httpPort"), ports.get("httpsPort"), false, null);
   }
 
   private static DockerProxyAttributes dockerProxyAttributes(final Configuration configuration) {
     NestedAttributesMap attributes = configuration.attributes("dockerProxy");
     return new DockerProxyAttributes(
-        attributes.get("indexType", String.class), attributes.get("indexUrl", String.class));
+        attributes.get("indexType", String.class), attributes.get("indexUrl", String.class), false);
   }
 
   static void set(final Configuration configuration, final DockerAttributes docker) {

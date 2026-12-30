@@ -417,11 +417,8 @@ Ext.define('NX.coreui.app.PluginStrings', {
     Repository_Facet_DockerHostedFacet_V1_Enabled: 'Enable Docker V1 API',
     Repository_Facet_DockerHostedFacet_V1_Enabled_Help: 'Allow clients to use the V1 API to interact with this repository',
     Repository_Facet_DockerConnectorFacet_Title: 'Repository Connectors',
-    Repository_Facet_DockerConnectorFacet_Help: '<em>Connectors allow Docker clients to connect directly ' +
-        'to hosted registries, but are not always required. Consult our ' +
-        '<a href="https://links.sonatype.com/products/nexus/docker-ssl-connector/docs" target="_blank" rel="noopener">documentation</a>' +
-        ' for which connector is appropriate for your use case. For information on scaling the repositories' +
-        ' see our <a href="https://links.sonatype.com/products/nexus/docker-scaling-repositories/docs" target="_blank" rel="noopener">scaling documentation</a>.</em>',
+    Repository_Facet_DockerConnectorFacet_Help: '<em>Docker clients reach this repository as host/repository-name. ' +
+        'A connector gives it a port of its own, so that the repository name is not needed.</em>',
     Repository_Facet_Docker_PathEnabled_FieldLabel: '<strong>Path based routing</strong>',
     Repository_Facet_Docker_PathEnabled_HelpText:
         '<span style="color:#333;font-size:10px;">Use the following URL with your Docker client to pull images from this repository:<br><em>company.com/<strong>{{repoName}}</strong>/image:tag</em></span>',
@@ -448,7 +445,7 @@ Ext.define('NX.coreui.app.PluginStrings', {
     Repository_Facet_DockerProxyFacet_EcrSessionToken_FieldLabel: 'AWS ECR Session Token',
     Repository_Facet_DockerProxyFacet_EcrSessionToken_HelpText: 'Optional AWS session token for AWS ECR proxies using short-lived (STS) credentials whose Access Key ID starts with "ASIA". Leave blank for long-lived IAM access keys ("AKIA"). Short-lived session tokens expire (typically within 12 hours) and cannot be refreshed automatically — when the token expires, ECR pulls fail until you re-enter a fresh session token here.',
     Repository_Facet_DockerProxyFacet_BasicAuth_FieldLabel: 'Allow Anonymous Docker Pulls for This Repository',
-    Repository_Facet_DockerProxyFacet_BasicAuth_BoxLabel: 'Allow anonymous Docker pulls for this repository (Global Anonymous Access and Docker Bearer Token Realm required)',
+    Repository_Facet_DockerProxyFacet_BasicAuth_BoxLabel: 'Allow anonymous Docker pulls for this repository (Global Anonymous Access required)',
     Repository_Facet_DockerProxyFacet_BasicAuth_HelpText: 'Anonymous access to Docker repositories requires configuration in two places: globally on the Security → Anonymous Access page and within each Docker repository\'s configuration form. <a href="https://links.sonatype.com/products/nxrm3/docs/docker-authentication" target="_blank" rel="noopener noreferrer">Learn more in our Docker help documentation</a>.',
     Repository_Facet_YumHostedFacet_Title: 'Yum',
     Repository_Facet_YumHostedFacet_RepodataDepth_FieldLabel: 'Repodata Depth',

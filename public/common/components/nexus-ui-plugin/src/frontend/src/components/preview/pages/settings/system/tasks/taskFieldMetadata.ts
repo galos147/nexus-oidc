@@ -381,6 +381,9 @@ export const TASK_TYPE_REPO_FILTERS: Record<string, Record<string, TaskRepoFilte
       includeAll: true,
     },
   },
+  'repository.docker.delete-unused-layers': {
+    repositoryName: { formats: ['docker'], types: ['hosted', 'proxy'], includeAll: true },
+  },
   'repository.docker.gc': {
     repositoryName: {
       facets: ['com.sonatype.nexus.repository.docker.DockerGCFacet'],

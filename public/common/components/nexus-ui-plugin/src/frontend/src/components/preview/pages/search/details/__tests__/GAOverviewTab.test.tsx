@@ -106,6 +106,21 @@ describe('GAOverviewTab', () => {
     expect(screen.getByRole('option', { name: 'PURL' })).toBeInTheDocument();
   });
 
+  it('takes Docker images from this registry, not from Docker Hub', () => {
+    const asset = (repository: string, registryUrl: string) => ({ repository, registryUrl }) as any;
+    render(
+      <Theme>
+        <GAOverviewTab
+          detail={detail({ gaId: 'docker:team/app', format: 'docker' })}
+          selectedVersion="1.0"
+          selectedRepository="images"
+          versionAssets={[asset('other', 'nexus.example.com/other'), asset('images', 'nexus.example.com:5000')]}
+        />
+      </Theme>,
+    );
+    expect(screen.getByText('docker pull nexus.example.com:5000/team/app:1.0')).toBeInTheDocument();
+  });
+
   it('shows only the first snippet usage example by default (not all at once)', () => {
     renderTab(detail({ gaId: 'maven:org.apache.commons:commons-lang3', format: 'maven' }));
     // Default selection = Apache Maven pom.xml fragment

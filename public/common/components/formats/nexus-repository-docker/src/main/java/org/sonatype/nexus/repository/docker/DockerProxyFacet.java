@@ -74,7 +74,7 @@ public class DockerProxyFacet
 
   private static final Pattern NEXT = Pattern.compile("<([^>]*)>\\s*;\\s*rel=\"?next\"?");
 
-  private static final int MAX_PAGES = 100;
+  private static final int MAX_PAGES = 1000;
 
   private static final int MAX_LIST = 16 * 1024 * 1024;
 
@@ -314,7 +314,8 @@ public class DockerProxyFacet
   private List<String> fetchTags(final String image) throws IOException {
     TreeSet<String> tags = new TreeSet<>();
     URI uri = getRemoteUrl().resolve(url(image, "tags/list?n=1000"));
-    for (int page = 0; uri != null && page < MAX_PAGES; page++) {
+    int page = 0;
+    for (; uri != null && page < MAX_PAGES; page++) {
       HttpResponse response = upstream.execute(new HttpGet(uri), upstreamName(image));
       try {
         mayThrowProxyServiceException(response);
@@ -335,6 +336,9 @@ public class DockerProxyFacet
       finally {
         HttpClientUtils.closeQuietly(response);
       }
+    }
+    if (uri != null && page == MAX_PAGES) {
+      log.warn("The list of tags of {} in {} is incomplete, because it is too long", image, getRepository().getName());
     }
     return List.copyOf(tags);
   }

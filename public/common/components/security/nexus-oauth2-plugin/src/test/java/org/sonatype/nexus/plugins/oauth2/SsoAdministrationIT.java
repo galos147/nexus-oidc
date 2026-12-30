@@ -266,6 +266,50 @@ class SsoAdministrationIT
   }
 
   @Test
+  void aTokenWorksWithDockerToo() throws Exception {
+    String blob = "/v2/images/app/blobs/sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    assertThat(asAdmin("POST", "/service/rest/v1/repositories/docker/hosted", """
+        {"name":"images","online":true,"docker":{"forceBasicAuth":true},
+        "storage":{"blobStoreName":"default","strictContentTypeValidation":true,"writePolicy":"ALLOW"}}""")
+            .statusCode()).isEqualTo(201);
+    assertThat(asAdmin("POST", blob.replace("/sha256", "/uploads/?digest=sha256"), "hello").statusCode())
+        .isEqualTo(201);
+    KeycloakUser dora = new KeycloakUser("dora", "nexus-developers");
+    try {
+      HttpClient browser = newBrowser();
+      signIn(browser, "dora", "/oidc/login");
+      String token = createToken(browser);
+
+      // docker login, then docker pull
+      String login = "/v2/token?service=nexus&scope=repository:images/app:pull";
+      HttpResponse<String> answer = withBasic("GET", login, "dora", token);
+      assertThat(answer.statusCode()).isEqualTo(200);
+      String dockerToken = JSON.readTree(answer.body()).get("token").asText();
+      assertThat(withBearer("GET", blob, dockerToken)).isEqualTo(200);
+      assertThat(withBearer("POST", "/v2/images/app/blobs/uploads/", dockerToken)).as("has no such permission")
+          .isEqualTo(403);
+      assertThat(withBearer("GET", BLOB_STORES, dockerToken)).as("only for Docker").isIn(401, 403);
+      assertThat(withBasic("GET", "/v2/..;/service/rest/v1/blobstores", "dora", token).statusCode()).isNotEqualTo(200);
+
+      assertThat(asAdmin("DELETE", SSO + "/users/dora/token", "").statusCode()).isEqualTo(200);
+      assertThat(withBasic("GET", login, "dora", token).statusCode()).as("revoked").isEqualTo(401);
+      // or 429, as Nexus slows down whoever fails several times
+      assertThat(withBasic("GET", login, "dora", "dora-password").statusCode()).isIn(401, 429);
+      assertThat(withBasic("GET", login, "nobody", token).statusCode()).isEqualTo(401);
+      assertLogsLack(token, dockerToken);
+    }
+    finally {
+      dora.delete();
+    }
+  }
+
+  private static int withBearer(final String method, final String path, final String token) throws Exception {
+    return send(HttpClient.newHttpClient(), HttpRequest.newBuilder(URI.create(NEXUS + path))
+        .header("Authorization", "Bearer " + token)
+        .method(method, BodyPublishers.noBody())).statusCode();
+  }
+
+  @Test
   void aReplacedOrRevokedTokenStopsWorking() throws Exception {
     KeycloakUser kate = new KeycloakUser("kate", "nexus-developers");
     try {

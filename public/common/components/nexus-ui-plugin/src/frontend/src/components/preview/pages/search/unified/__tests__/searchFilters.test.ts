@@ -131,9 +131,8 @@ const EXPECTED_FILTERS: Record<string, string[]> = {
   // Formats with alias-only rows deleted + distinct fields kept
   // Composer: vendor/package/version alias group/name/version (deleted); description/keywords kept
   composer: ['repository', 'group', 'name', 'version', 'description', 'keywords'],
-  // Docker: imageName/imageTag alias name/version (deleted); layerId/contentDigest/
-  // os/architecture/labels/author kept (os/architecture/labels/author added in NEXUS-55107)
-  docker: ['repository', 'group', 'name', 'version', 'layerId', 'contentDigest', 'os', 'architecture', 'labels', 'author'],
+  // Docker: imageName/imageTag alias name/version (deleted); contentDigest kept
+  docker: ['repository', 'group', 'name', 'version', 'contentDigest'],
   // Maven: groupId/artifactId alias group/name (deleted); baseVersion/classifier/extension kept
   maven: ['repository', 'group', 'name', 'version', 'baseVersion', 'classifier', 'extension'],
   // npm: scope aliases group (deleted); author/description/keywords/license kept
@@ -197,12 +196,7 @@ const FORMAT_SPECIFIC_API_PARAMS: Record<string, Record<string, string>> = {
   },
   // Docker: imageName/imageTag alias rows deleted; only distinct fields remain
   docker: {
-    layerId: 'docker.layerId',
     contentDigest: 'docker.contentDigest',
-    os: 'docker.os',
-    architecture: 'docker.architecture',
-    labels: 'docker.labels',
-    author: 'docker.author',
   },
   gitlfs: {
     sha256: 'sha256',
@@ -758,12 +752,7 @@ describe('searchFilters', () => {
         const params = buildQueryParams('docker', 'nginx', {
           name: 'nginx',
           version: 'latest',
-          layerId: 'sha256:abc123',
           contentDigest: 'sha256:def456',
-          os: 'linux',
-          architecture: 'amd64',
-          labels: 'maintainer=team',
-          author: 'team@example.com',
         });
 
         expect(params.get('q')).toBe('nginx');
@@ -774,13 +763,7 @@ describe('searchFilters', () => {
         // old alias params must not appear
         expect(params.has('docker.imageName')).toBe(false);
         expect(params.has('docker.imageTag')).toBe(false);
-        expect(params.get('docker.layerId')).toBe('sha256:abc123');
         expect(params.get('docker.contentDigest')).toBe('sha256:def456');
-        // NEXUS-55107 additions
-        expect(params.get('docker.os')).toBe('linux');
-        expect(params.get('docker.architecture')).toBe('amd64');
-        expect(params.get('docker.labels')).toBe('maintainer=team');
-        expect(params.get('docker.author')).toBe('team@example.com');
       });
 
       it('builds correct params for pypi', () => {

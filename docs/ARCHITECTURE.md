@@ -9,7 +9,7 @@ Browser --/oidc/callback-> OidcServlet -> OidcClient (code, PKCE, ID token) -> O
 Browser --/oidc/logout---> OidcServlet --redirect--> provider, after the Nexus session has ended
 Browser --REST-----------> SsoAdministrationResource -> OidcAdministration -> settings, accounts, roles, sessions
                            SsoTokenResource (own token only) -> OidcTokens
-Maven, curl --Basic------> OidcRealm, for /repository only -> OidcTokens
+Maven, curl, docker -----> OidcRealm, for /repository and /v2 only -> OidcTokens
 ```
 
 ## Module `nexus-oauth2-plugin`
@@ -26,6 +26,23 @@ Maven, curl --Basic------> OidcRealm, for /repository only -> OidcTokens
 | Observation | `OidcDiagnostics`, `OidcAudit`, `OidcEventStore` |
 | Web | `OidcServlet`, `OidcFilterChainConfiguration`, `OidcStateContributor` |
 | Availability | `ConditionalOnOidcAvailable`, `OidcAvailability` |
+
+## Module `nexus-repository-docker`
+
+| Part | Classes |
+|---|---|
+| Web | `DockerServlet` (`/v2/*`; finds the repository by port or path), `DockerPortFilter`, `DockerConnectorFacet`, `ConnectorRegistrarImpl` in `nexus-spring` |
+| Login | `DockerTokenFilter`, `DockerTokens`, `DockerChallenge`, `DockerSecurityFacet` |
+| Protocol | `DockerPath`, `DockerDigest`, `DockerManifest`, `DockerException`, `DockerHandler`, `DockerProxyHandler`, `DockerGroupHandler` |
+| Content | `DockerContentFacet` (all rules about what is stored and who refers to it), `DockerUploads`, `DockerMaintenanceFacet` |
+| Other registries | `DockerProxyFacet`, `DockerUpstream` (login, redirects), `DockerHttpClientStrategy` |
+| Management | `rest/*`, `DockerDeleteUnusedTask`, `DockerSearchMappings`, `DockerCleanupPolicyConfiguration`, `DockerRestoreBlobStrategy` |
+
+A tag is a component with a copy of the manifest as its asset. The manifest is stored once more under its digest. A layer is
+stored once per repository, under `/v2/-/blobs/<digest>`, which no image can be called. The table `docker_reference` says
+which image refers to which content, and through what: the digest of a manifest, `upload`, or `upstream` in a proxy.
+
+Pushes share a lock for each repository; whatever takes content out of use needs it alone, for one item at a time.
 
 ## Who may do what
 
@@ -83,4 +100,8 @@ Assigned roles stay in Nexus' role mappings under source `OAuth2`, tokens in its
 | `nexus-logging` `MaskingMessageConverter` | Masks the same address in `nexus.log` |
 | `nexus-rapture` `NX/controller/User.js`, `NX/app/PluginStrings.js` | Logout continues at the provider; message instead of a password prompt |
 | `nexus-ui-plugin` `SsoLogin`, `LoginPageStrings`, `LoginAndUserMenu`, `settingsConfig` | Provider name on the button; menu entries |
+| `formats/pom.xml` | Registers the Docker module |
+| `nexus-spring` `bootstrap/jetty/ConnectorRegistrarImpl` | New: the missing implementation of an interface of upstream |
+| `nexus-repository-httpbridge` `HttpResponseSenderSelector` | Public, for the Docker servlet |
+| `nexus-coreui-plugin` Docker forms and search, `nexus-ui-plugin` `DockerFacet`, `searchFilters`, `taskFieldMetadata`, `GAOverviewTab` | Only what is supported. The classic UI has two versions of its forms: ExtJS, and React with `nexus.react.repositories` |
 | `nexus-coreui-plugin` routes, route names, `UIStrings`, `SettingsSidebar`, directory pages, `App` | Register the pages |

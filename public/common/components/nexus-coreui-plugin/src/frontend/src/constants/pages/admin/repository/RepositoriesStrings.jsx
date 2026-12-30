@@ -341,7 +341,7 @@ export default {
           },
           ALLOW_ANON_DOCKER_PULL: {
             LABEL: 'Allow Anonymous Docker Pulls for This Repository',
-            DESCR: 'Allow anonymous Docker pulls for this repository (Global Anonymous Access and Docker Bearer Token Realm required)',
+            DESCR: 'Allow anonymous Docker pulls for this repository (Global Anonymous Access required)',
             HELP: <>
               Anonymous access to Docker repositories requires configuration in two places: globally on the Security → Anonymous Access page and within each Docker repository's configuration form.{' '}
               <NxTextLink external href="https://links.sonatype.com/products/nxrm3/docs/docker-authentication">
@@ -351,8 +351,8 @@ export default {
           },
           SAME_PORTS_ERROR: 'HTTP and HTTPS ports must be different',
           HELP: <>
-            Connectors allow Docker clients to connect directly to hosted registries, but are not always
-            required.
+            Docker clients reach this repository as <em>host/repository-name</em>. A connector gives it a port of
+            its own, so that the repository name is not needed.
             <br />
             Consult our{' '}
             <NxTextLink

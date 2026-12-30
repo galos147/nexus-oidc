@@ -15,8 +15,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Box, Button, Card, Code, Flex, Grid, Heading, Select, Table, Text, Tooltip } from '@radix-ui/themes';
 import { Check, Copy } from 'lucide-react';
 
-import type { GADetail } from '../core';
+import type { GAAsset, GADetail } from '../core';
 import { formatDateTime } from '../../../shared';
+import { sanitizeRegistryUrl } from '../../browse/detail/detail.utils';
 import { parseGaCoordinates } from './detailHelpers';
 import type { RepoRow } from './gaRepositoriesMachine';
 import { getDependencySnippets } from './dependencySnippets/registry';
@@ -52,6 +53,8 @@ interface GAOverviewTabProps {
    * here and cannot supply "Last Updated" — this prop is its only reliable source.
    */
   versionLastUpdated?: string | null;
+  /** Assets of the selected version; those of Docker say under which address clients reach the repository. */
+  versionAssets?: readonly GAAsset[];
 }
 
 /**
@@ -61,7 +64,7 @@ interface GAOverviewTabProps {
  * summary. The snippet set is chosen by repository format, so an npm component shows npm/Yarn
  * commands rather than a Maven pom.xml fragment. Formats with no generator show no snippet section.
  */
-export function GAOverviewTab({ detail, selectedVersion, selectedRepository, repoRows, versionLastUpdated }: GAOverviewTabProps) {
+export function GAOverviewTab({ detail, selectedVersion, selectedRepository, repoRows, versionLastUpdated, versionAssets }: GAOverviewTabProps) {
   const { gaId, format, repositories } = detail;
   const [copied, setCopied] = useState(false);
   const [selectedName, setSelectedName] = useState<string | null>(null);
@@ -127,13 +130,19 @@ export function GAOverviewTab({ detail, selectedVersion, selectedRepository, rep
     });
   }, [repoRows, selectedRepository]);
 
+  // Without it, Docker clients would ask Docker Hub instead of this registry.
+  const registryUrl = sanitizeRegistryUrl(
+    versionAssets?.find((asset) => asset.repository === repositoryName)?.registryUrl,
+  );
+
   const snippets = useMemo(() => {
     const component: SnippetComponentModel = { format, group, name, version: ver, repositoryName };
     // The Overview is component-level, so there is no specific asset — matching Classic, which
     // emits no extension here. Synthesizing a jar extension for Maven would wrongly append @jar
     // to Gradle/PURL/Leiningen coordinates and break transitive resolution.
-    return getDependencySnippets(format, component, undefined);
-  }, [format, group, name, ver, repositoryName]);
+    // Only Docker needs to know where the registry is.
+    return getDependencySnippets(format, component, registryUrl ? { registryUrl } : undefined);
+  }, [format, group, name, ver, repositoryName, registryUrl]);
 
   // Require a resolvable version: several generators (npm, pypi, maven, …) don't guard on an empty
   // version, so without this gate a version-less component would emit a truncated coordinate.
