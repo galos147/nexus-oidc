@@ -29,6 +29,15 @@
 | Finding out why an account is refused | One message for every lack of access | `OidcServletTest.everyLackOfAccessLooksTheSame` |
 | Redirect after logout to another site | Only the configured address is used, and the provider checks it | `OidcServletTest.logoutEndsTheSessionAtTheProviderToo` |
 
+## Forged host names
+
+Without further settings Nexus builds links from the address in the request, which a client can choose freely. Behind a
+shared cache this can lead others to a foreign host. Set the capability *Base URL* and turn on *Always use this address*, or
+start Nexus with `-Dorg.sonatype.nexus.internal.app.BaseUrlManagerImpl.force=true` in addition to the capability. Let the
+reverse proxy accept only your own host name. Docker repositories with a port of their own keep the address of the client.
+Tests: `BaseUrlCapabilityTest`, `RepositoryBrowseResourceTest`, `DockerChallengeTest`, `EnvironmentFilterTest`, and requests
+with a forged `Host` against a running Nexus.
+
 ## Docker repositories
 
 | Threat | Protection | Test |

@@ -31,13 +31,18 @@ public class BaseUrlCapabilityConfiguration
 {
   public static final String URL = "url";
 
+  public static final String FORCE = "force";
+
   @NotBlank
   @UrlString
   private String url;
 
+  private final boolean force;
+
   public BaseUrlCapabilityConfiguration(final Map<String, String> properties) {
     requireNonNull(properties);
     this.url = properties.get(URL);
+    this.force = Boolean.parseBoolean(properties.get(FORCE));
   }
 
   public String getUrl() {
@@ -48,10 +53,16 @@ public class BaseUrlCapabilityConfiguration
     this.url = url;
   }
 
+  /** Whether the URL replaces the address that the client used. */
+  public boolean isForce() {
+    return force;
+  }
+
   @Override
   public String toString() {
     return getClass().getSimpleName() + "{" +
         "url='" + url + '\'' +
+        ", force=" + force +
         '}';
   }
 }

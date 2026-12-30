@@ -15,6 +15,7 @@ package org.sonatype.nexus.repository.docker;
 import java.io.IOException;
 import javax.annotation.Nullable;
 
+import org.sonatype.nexus.common.app.BaseUrlHolder;
 import org.sonatype.nexus.repository.view.ContentTypes;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,8 +46,7 @@ class DockerChallenge
       final boolean invalidToken) throws IOException
   {
     StringBuilder challenge = new StringBuilder("Bearer realm=\"")
-        .append(origin(request))
-        .append(request.getContextPath())
+        .append(address(request))
         .append(DockerServlet.MOUNT_POINT)
         .append(TOKEN_PATH)
         .append("\",service=\"nexus\"");
@@ -58,6 +58,7 @@ class DockerChallenge
       challenge.append(",error=\"invalid_token\"");
     }
     response.setHeader("WWW-Authenticate", challenge.toString());
+    response.setHeader("Cache-Control", "no-store"); // the address may come from the request
     error(request, response, UNAUTHORIZED, "Authentication is required");
   }
 
@@ -83,10 +84,16 @@ class DockerChallenge
     }
   }
 
-  /** The start of the address that the client used, including the port it chose. */
-  private static String origin(final HttpServletRequest request) {
+  /**
+   * The address of Nexus. A repository with a port of its own answers under the address that the client used, because
+   * the configured address does not contain that port.
+   */
+  private static String address(final HttpServletRequest request) {
+    if (request.getAttribute(DockerRequests.PORT_REPOSITORY) == null && BaseUrlHolder.isSet()) {
+      return BaseUrlHolder.get();
+    }
     String url = request.getRequestURL().toString();
     int path = url.indexOf('/', url.indexOf("://") + 3);
-    return path < 0 ? url : url.substring(0, path);
+    return (path < 0 ? url : url.substring(0, path)) + request.getContextPath();
   }
 }

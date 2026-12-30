@@ -25,7 +25,7 @@ from Sonatype's commercial editions.
 | Finding | Design |
 |---|---|
 | **Forged host name in links** (CVE-2026-136953). The setting that forces the configured address exists (`org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force`), but it is off, not documented, and two places ignore it: the redirect of the HTML browser and the login address of Docker | Both places use the configured address. The base URL page gets the switch "Always use this address"; it is off for existing installations and the chart turns it on. Answers that contain an address taken from the request may not be cached |
-| **Tokens of deleted users** (CVE-2026-154392). The code deletes the tokens of a deleted user, in both token tables | Prove it with a test that deletes a user, creates one with the same name and tries the old token: API key, Docker token, access token. Fix what fails |
+| **Tokens of deleted users** (CVE-2026-154392). The code deletes the tokens of a deleted user, in both token tables | Prove it with tests that delete a user, create one with the same name and try the old token. Result: tokens were looked up under the name of the user source, but are stored under the name of the login realm, so none was deleted. Docker logins lived on for up to 5 minutes. Access tokens of SSO users were safe. Fixed |
 
 A Docker repository with a port of its own keeps the address the client used, because the configured address does not
 contain that port.
@@ -159,8 +159,8 @@ Status: Pending, In Progress, Completed.
 
 | ID | Task | Status |
 |---|---|---|
-| SEC-101 | Forced address used everywhere, switch on the page, no caching | Pending |
-| SEC-102 | Tokens of deleted users: test, and fix if needed | Pending |
+| SEC-101 | Forced address used everywhere, switch on the page, no caching | Completed |
+| SEC-102 | Tokens of deleted users: test, and fix if needed | Completed |
 | K8S-001 | Helm chart with H2 | Pending |
 | K8S-002 | Chart tested in a separate minikube cluster | Pending |
 | DB-001 | PostgreSQL settings and tests | Pending |

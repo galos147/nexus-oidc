@@ -22,6 +22,7 @@ import org.sonatype.nexus.capability.CapabilityType;
 import org.sonatype.nexus.capability.Tag;
 import org.sonatype.nexus.capability.Taggable;
 import org.sonatype.nexus.common.upgrade.AvailabilityVersion;
+import org.sonatype.nexus.formfields.CheckboxFormField;
 import org.sonatype.nexus.formfields.FormField;
 import org.sonatype.nexus.formfields.UrlFormField;
 
@@ -57,6 +58,13 @@ public class BaseUrlCapabilityDescriptor
 
     @DefaultMessage("Reverse proxy base URL")
     String urlHelp();
+
+    @DefaultMessage("Always use this address")
+    String forceLabel();
+
+    @DefaultMessage("Links and redirects contain this address, whatever host name a request names. Recommended when users " +
+        "reach Nexus Repository under one address only")
+    String forceHelp();
   }
 
   private static final Messages messages = I18N.create(Messages.class);
@@ -69,7 +77,12 @@ public class BaseUrlCapabilityDescriptor
             BaseUrlCapabilityConfiguration.URL,
             messages.urlLabel(),
             messages.urlHelp(),
-            FormField.MANDATORY));
+            FormField.MANDATORY),
+        new CheckboxFormField(
+            BaseUrlCapabilityConfiguration.FORCE,
+            messages.forceLabel(),
+            messages.forceHelp(),
+            FormField.OPTIONAL));
   }
 
   @Override

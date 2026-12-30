@@ -36,6 +36,7 @@ import org.springframework.stereotype.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static com.google.common.net.HttpHeaders.CACHE_CONTROL;
 import static com.google.common.net.HttpHeaders.CONTENT_SECURITY_POLICY;
 import static com.google.common.net.HttpHeaders.SERVER;
 import static com.google.common.net.HttpHeaders.STRICT_TRANSPORT_SECURITY;
@@ -120,6 +121,11 @@ public class EnvironmentFilter
     response.setHeader(CONTENT_SECURITY_POLICY,
         "default-src " + request.getScheme() + ": data: blob: 'unsafe-inline'; script-src " + request.getScheme()
             + ": 'unsafe-inline' 'unsafe-eval'");
+
+    // answers of the REST API contain addresses that may come from the request, and data that is not for everybody
+    if (request.getRequestURI() != null && request.getRequestURI().startsWith(request.getContextPath() + "/service/")) {
+      response.setHeader(CACHE_CONTROL, "no-store");
+    }
 
     if ("https".equals(request.getScheme())) {
       response.setHeader(STRICT_TRANSPORT_SECURITY, STS_VALUE);

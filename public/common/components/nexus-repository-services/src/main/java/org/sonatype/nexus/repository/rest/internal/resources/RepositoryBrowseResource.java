@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.repository.rest.internal.resources;
 
+import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,6 +29,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 
+import org.sonatype.nexus.common.app.BaseUrlHolder;
 import org.sonatype.nexus.common.template.TemplateHelper;
 import org.sonatype.nexus.common.template.TemplateParameters;
 import org.sonatype.nexus.common.text.Strings2;
@@ -67,6 +69,8 @@ public class RepositoryBrowseResource
   private static final String REPOSITORY_PATH_SEGMENT = "{noop: (/)?}{repositoryPath: ((?<=/).*)?}";
 
   public static final String RESOURCE_URI = "/repository/browse/{repositoryName}" + REPOSITORY_PATH_SEGMENT;
+
+  private static final String REST_PREFIX = "/service/rest/";
 
   private static final String TEMPLATE_RESOURCE = "browseContentHtml.vm";
 
@@ -109,7 +113,7 @@ public class RepositoryBrowseResource
 
     if (!uriInfo.getAbsolutePath().toString().endsWith("/")) {
       log.debug("Request does include a trailing slash, redirecting to include it");
-      return Response.seeOther(UriBuilder.fromUri(uriInfo.getAbsolutePath()).path("/").build()).build();
+      return Response.seeOther(withTrailingSlash(uriInfo.getAbsolutePath())).build();
     }
 
     Repository repository = repositoryManager.get(repositoryName);
@@ -140,6 +144,16 @@ public class RepositoryBrowseResource
     }
 
     throw createNotFoundException(repositoryName, permitted ? repositoryPath : null);
+  }
+
+  /** Uses the address of Nexus rather than the host name in the request, which the client can choose freely. */
+  private static URI withTrailingSlash(final URI requested) {
+    String path = requested.getRawPath();
+    int start = path.indexOf(REST_PREFIX);
+    if (BaseUrlHolder.isSet() && start >= 0) {
+      return URI.create(BaseUrlHolder.get() + path.substring(start) + '/');
+    }
+    return UriBuilder.fromUri(requested).path("/").build();
   }
 
   private WebApplicationException createNotFoundException(final String repositoryName, final String repositoryPath) {

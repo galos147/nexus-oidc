@@ -2,6 +2,24 @@
 
 Versions of this fork. The Maven version stays that of upstream, 3.98.1-01.
 
+## Unreleased
+
+### Added
+
+- The capability *Base URL* has the option *Always use this address*. Links and redirects then never contain a host name
+  that a client made up (CVE-2026-136953). It is off for existing installations; turn it on if users reach Nexus under one
+  address only.
+
+### Fixed
+
+- The redirect of the HTML browser and the login address of Docker ignored a forced base URL.
+- Answers of the REST API may no longer be cached, because they can contain an address taken from the request.
+- Tokens of a deleted or disabled local user stayed in the database (CVE-2026-154392). In this fork nothing used them yet:
+  only SSO users have stored tokens, and those are bound to the account they were made for.
+- A Docker login of a deleted user could be used for up to 5 minutes by a new user with the same name.
+
+Tokens left behind by users deleted earlier are removed by the task *Admin - Delete orphaned API keys*.
+
 ## 1.0.0-rc5
 
 ### Added

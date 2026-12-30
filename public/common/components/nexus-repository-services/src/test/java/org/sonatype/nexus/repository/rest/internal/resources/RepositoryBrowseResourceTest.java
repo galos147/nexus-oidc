@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.repository.rest.internal.resources;
 
+import java.net.URI;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -23,6 +24,7 @@ import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 
 import org.sonatype.nexus.common.entity.EntityId;
+import org.sonatype.nexus.common.app.BaseUrlHolder;
 import org.sonatype.nexus.common.template.TemplateHelper;
 import org.sonatype.nexus.common.template.TemplateParameters;
 import org.sonatype.nexus.repository.Format;
@@ -88,6 +90,7 @@ public class RepositoryBrowseResourceTest
 
   @Before
   public void before() throws Exception {
+    BaseUrlHolder.unset(); // other tests may have left one
     when(uriInfo.getAbsolutePath()).thenReturn(UriBuilder.fromPath(URL_PREFIX + "central/").build());
 
     when(securityHelper.allPermitted(any())).thenReturn(true);
@@ -187,6 +190,18 @@ public class RepositoryBrowseResourceTest
     Response response = underTest.getHtml(REPOSITORY_NAME, "org", uriInfo);
     assertThat(response.getStatus(), is(303));
     assertThat(response.getHeaders().get("location").get(0).toString(), is(URL_PREFIX + "central/org/"));
+  }
+
+  @Test
+  public void redirectUsesTheAddressOfNexusRatherThanTheOneRequested() throws Exception {
+    when(uriInfo.getAbsolutePath()).thenReturn(
+        URI.create("http://evil.example/service/rest/repository/browse/central/a%20b"));
+
+    Response response = BaseUrlHolder.call("https://nexus.example.com/nexus", "",
+        () -> underTest.getHtml(REPOSITORY_NAME, "a b", uriInfo));
+
+    assertThat(response.getHeaders().get("location").get(0).toString(),
+        is("https://nexus.example.com/nexus/service/rest/repository/browse/central/a%20b/"));
   }
 
   @Test

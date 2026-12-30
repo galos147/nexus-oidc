@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 
+import static com.google.common.net.HttpHeaders.CACHE_CONTROL;
 import static com.google.common.net.HttpHeaders.CONTENT_SECURITY_POLICY;
 import static com.google.common.net.HttpHeaders.SERVER;
 import static com.google.common.net.HttpHeaders.STRICT_TRANSPORT_SECURITY;
@@ -85,6 +86,21 @@ class EnvironmentFilterTest
 
     ordered.verify(response).setHeader(eq(CONTENT_SECURITY_POLICY), anyString());
     ordered.verify(chain).doFilter(request, response);
+  }
+
+  @Test
+  void answersOfTheRestApiAreNotCached() throws ServletException, IOException {
+    verify(filtered("/nexus/service/rest/v1/repositories")).setHeader(CACHE_CONTROL, "no-store");
+    verify(filtered("/nexus/repository/central/a.jar"), never()).setHeader(eq(CACHE_CONTROL), anyString());
+  }
+
+  private HttpServletResponse filtered(final String uri) throws ServletException, IOException {
+    HttpServletRequest request = mock(HttpServletRequest.class);
+    when(request.getRequestURI()).thenReturn(uri);
+    when(request.getContextPath()).thenReturn("/nexus");
+    HttpServletResponse response = mock(HttpServletResponse.class);
+    new EnvironmentFilter(applicationVersion, baseUrlManager, true).doFilter(request, response, mock(FilterChain.class));
+    return response;
   }
 
   @Test

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 import org.sonatype.nexus.capability.CapabilitySupport;
 import org.sonatype.nexus.common.app.BaseUrlManager;
@@ -42,10 +43,18 @@ public class BaseUrlCapability
 
   private final EventManager eventManager;
 
+  /** Set for the whole installation; the capability can only add to it. */
+  private final boolean forcedByProperty;
+
   @Autowired
-  public BaseUrlCapability(final BaseUrlManager baseUrlManager, final EventManager eventManager) {
+  public BaseUrlCapability(
+      final BaseUrlManager baseUrlManager,
+      final EventManager eventManager,
+      @Value("${org.sonatype.nexus.internal.app.BaseUrlManagerImpl.force:false}") final boolean forcedByProperty)
+  {
     this.baseUrlManager = requireNonNull(baseUrlManager);
     this.eventManager = requireNonNull(eventManager);
+    this.forcedByProperty = forcedByProperty;
   }
 
   @Override
@@ -57,12 +66,14 @@ public class BaseUrlCapability
   protected void onActivate(final BaseUrlCapabilityConfiguration config) throws Exception {
     String oldUrl = baseUrlManager.getUrl();
     baseUrlManager.setUrl(config.getUrl());
+    baseUrlManager.setForce(forcedByProperty || config.isForce());
     maybePostUrlChangedEvent(oldUrl, config.getUrl());
   }
 
   @Override
   protected void onPassivate(final BaseUrlCapabilityConfiguration config) throws Exception {
     String oldUrl = baseUrlManager.getUrl();
+    baseUrlManager.setForce(forcedByProperty);
     baseUrlManager.setUrl(null);
     maybePostUrlChangedEvent(oldUrl, null);
   }
@@ -72,6 +83,7 @@ public class BaseUrlCapability
     super.onUpdate(config);
     String oldUrl = baseUrlManager.getUrl();
     baseUrlManager.setUrl(config.getUrl());
+    baseUrlManager.setForce(forcedByProperty || config.isForce());
     maybePostUrlChangedEvent(oldUrl, config.getUrl());
   }
 
