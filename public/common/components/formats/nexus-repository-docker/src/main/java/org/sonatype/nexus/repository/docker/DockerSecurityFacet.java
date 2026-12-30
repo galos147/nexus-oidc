@@ -12,11 +12,18 @@
  */
 package org.sonatype.nexus.repository.docker;
 
+import javax.annotation.Nullable;
+
 import org.sonatype.nexus.repository.Facet;
+import org.sonatype.nexus.repository.Repository;
 import org.sonatype.nexus.repository.security.ContentPermissionChecker;
 import org.sonatype.nexus.repository.security.SecurityFacetSupport;
+import org.sonatype.nexus.repository.security.SelectorEvaluationCache;
 import org.sonatype.nexus.repository.security.VariableResolverAdapter;
+import org.sonatype.nexus.repository.view.Request;
 
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -48,6 +55,19 @@ public class DockerSecurityFacet
     super(securityContributor, variableResolver, permissionChecker);
     this.variableResolver = requireNonNull(variableResolver);
     this.permissionChecker = requireNonNull(permissionChecker);
+  }
+
+  /** Checks this here as well, because repositories also have the address {@code /repository/<name>}. */
+  @Override
+  public void ensurePermitted(final Request request, @Nullable final SelectorEvaluationCache selectorCache) {
+    if (isLoginRequired(getRepository()) && !DockerServlet.isUser(SecurityUtils.getSubject())) {
+      throw new AuthorizationException("This repository requires a login");
+    }
+    super.ensurePermitted(request, selectorCache);
+  }
+
+  static boolean isLoginRequired(final Repository repository) {
+    return Boolean.TRUE.equals(repository.getConfiguration().attributes(DockerFormat.NAME).get("forceBasicAuth"));
   }
 
   /** Whether the user may read what is at this path, whichever path was requested. */

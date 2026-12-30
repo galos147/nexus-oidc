@@ -38,7 +38,7 @@ class DockerManifestTest
     assertThat(manifest.isIndex()).isFalse();
     assertThat(manifest.blobs()).containsExactly(A, B);
     assertThat(manifest.foreignBlobs()).containsExactly(C);
-    assertThat(manifest.references()).containsExactly(A, B, C);
+    assertThat(manifest.requiredContent()).as("without the foreign layer").containsExactly(A, B);
   }
 
   @Test

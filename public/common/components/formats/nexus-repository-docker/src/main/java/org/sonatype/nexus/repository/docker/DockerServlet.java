@@ -107,8 +107,10 @@ class DockerServlet
       return;
     }
     Subject subject = SecurityUtils.getSubject();
+    boolean hasToken = Boolean.TRUE.equals(request.getAttribute(DockerRequests.TOKEN));
     String token;
-    if (isUser(subject)) {
+    // a token must not get another one, or access would never end after the credentials were revoked
+    if (isUser(subject) && !hasToken) {
       token = tokens.issue(subject.getPrincipals());
     }
     else if (AnonymousHelper.isAnonymous(subject)) {
@@ -155,7 +157,7 @@ class DockerServlet
       return;
     }
     String image = image(path);
-    if (!user && isLoginRequired(repository)) {
+    if (!user && DockerSecurityFacet.isLoginRequired(repository)) {
       DockerChallenge.send(request, response, image, false);
       return;
     }
@@ -185,12 +187,8 @@ class DockerServlet
     }
   }
 
-  private static boolean isUser(final Subject subject) {
+  static boolean isUser(final Subject subject) {
     return subject.isAuthenticated() && !AnonymousHelper.isAnonymous(subject);
-  }
-
-  private static boolean isLoginRequired(final Repository repository) {
-    return Boolean.TRUE.equals(repository.getConfiguration().attributes(DockerFormat.NAME).get("forceBasicAuth"));
   }
 
   /** @return name of the image as the client sees it */

@@ -92,12 +92,11 @@ record DockerManifest(String mediaType, Set<String> blobs, Set<String> foreignBl
     return DOCKER_LIST.equals(mediaType) || OCI_INDEX.equals(mediaType);
   }
 
-  /** Everything this manifest refers to. */
-  Set<String> references() {
-    Set<String> references = new LinkedHashSet<>(blobs);
-    references.addAll(foreignBlobs);
-    references.addAll(manifests);
-    return references;
+  /** What a repository must have before it accepts this manifest. */
+  Set<String> requiredContent() {
+    Set<String> required = new LinkedHashSet<>(blobs);
+    required.addAll(manifests);
+    return required;
   }
 
   private static boolean isForeign(final JsonNode layer) {

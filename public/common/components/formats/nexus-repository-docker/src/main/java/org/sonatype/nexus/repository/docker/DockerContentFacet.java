@@ -14,9 +14,11 @@ package org.sonatype.nexus.repository.docker;
 
 import java.io.InputStream;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Supplier;
@@ -186,7 +188,7 @@ public class DockerContentFacet
           checkAttachAllowed(current.get());
         }
       }
-      references.putManifest(contentRepositoryId(), image, digest.toString(), manifest.references());
+      references.putManifest(contentRepositoryId(), image, digest.toString(), references(image, manifest));
       saveManifest(image, digest.toString(), KIND_MANIFEST, digest, manifest, content);
       if (tagged) {
         saveManifest(image, reference, KIND_TAG, digest, manifest, content);
@@ -196,6 +198,16 @@ public class DockerContentFacet
     finally {
       usage.readLock().unlock();
     }
+  }
+
+  /**
+   * Foreign layers only count if the image has them already. Nobody checked that they exist, so counting all of them
+   * would give access to any layer of another image by naming it here.
+   */
+  private Set<String> references(final String image, final DockerManifest manifest) {
+    Set<String> digests = new HashSet<>(manifest.requiredContent());
+    manifest.foreignBlobs().stream().filter(digest -> blob(image, digest).isPresent()).forEach(digests::add);
+    return digests;
   }
 
   private void ensureComplete(final String image, final DockerManifest manifest) {
