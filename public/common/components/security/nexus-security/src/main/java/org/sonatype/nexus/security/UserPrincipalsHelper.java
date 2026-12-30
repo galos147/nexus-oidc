@@ -13,6 +13,9 @@
 package org.sonatype.nexus.security;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.sonatype.nexus.security.user.NoSuchUserManagerException;
@@ -76,6 +79,17 @@ public class UserPrincipalsHelper
       }
     }
     throw new UserNotFoundException(userId);
+  }
+
+  /**
+   * The names of the realms in which users of the given source log in.
+   */
+  public Set<String> getRealmNames(final String source) {
+    return userManagers.stream()
+        .filter(userManager -> userManager.getSource().equals(source))
+        .map(UserManager::getAuthenticationRealmName)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toSet());
   }
 
   /**

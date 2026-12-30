@@ -17,6 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
+import jakarta.inject.Provider;
 
 import org.sonatype.nexus.bootstrap.entrypoint.jetty.JettyServer;
 
@@ -33,23 +34,24 @@ import static java.util.Objects.requireNonNull;
 public class ConnectorRegistrarImpl
     implements ConnectorRegistrar
 {
-  private final JettyServer server;
+  /** Asked for when a connector is needed, because not everything that uses this class has a web server. */
+  private final Provider<JettyServer> server;
 
   private final Set<ConnectorConfiguration> added = Collections.newSetFromMap(new IdentityHashMap<>());
 
   @Autowired
-  public ConnectorRegistrarImpl(final JettyServer server) {
+  public ConnectorRegistrarImpl(final Provider<JettyServer> server) {
     this.server = requireNonNull(server);
   }
 
   @Override
   public List<HttpScheme> availableSchemes() {
-    return server.defaultConnectors().stream().map(ConnectorConfiguration::getScheme).toList();
+    return server.get().defaultConnectors().stream().map(ConnectorConfiguration::getScheme).toList();
   }
 
   @Override
   public synchronized List<Integer> unavailablePorts() {
-    return Stream.concat(server.defaultConnectors().stream(), added.stream())
+    return Stream.concat(server.get().defaultConnectors().stream(), added.stream())
         .map(ConnectorConfiguration::getPort)
         .toList();
   }
@@ -62,14 +64,14 @@ public class ConnectorRegistrarImpl
     if (unavailablePorts().contains(connector.getPort())) {
       throw new IllegalArgumentException("Port " + connector.getPort() + " is already in use");
     }
-    server.addCustomConnector(connector);
+    server.get().addCustomConnector(connector);
     added.add(connector);
   }
 
   @Override
   public synchronized void removeConnector(final ConnectorConfiguration connector) {
     if (added.remove(connector)) {
-      server.removeCustomConnector(connector);
+      server.get().removeCustomConnector(connector);
     }
   }
 }

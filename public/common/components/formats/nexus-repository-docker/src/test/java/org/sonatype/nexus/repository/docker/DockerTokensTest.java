@@ -14,6 +14,7 @@ package org.sonatype.nexus.repository.docker;
 
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.sonatype.nexus.security.UserPrincipalsExpired;
 import org.sonatype.nexus.security.UserPrincipalsHelper;
 import org.sonatype.nexus.security.user.UserNotFoundException;
 import org.sonatype.nexus.security.user.UserStatus;
@@ -78,5 +79,18 @@ class DockerTokensTest
 
     when(users.getUserStatus(user)).thenThrow(new UserNotFoundException("jane"));
     assertThat(tokens.find(token)).isEmpty();
+  }
+
+  @Test
+  void theNextUserWithTheSameNameCannotUseTheTokenOfADeletedOne() throws Exception {
+    PrincipalCollection other = new SimplePrincipalCollection("john", "realm");
+    when(users.getUserStatus(other)).thenReturn(UserStatus.active);
+    String token = tokens.issue(user);
+    String tokenOfOther = tokens.issue(other);
+
+    tokens.on(new UserPrincipalsExpired("jane", "default"));
+
+    assertThat(tokens.find(token)).isEmpty();
+    assertThat(tokens.find(tokenOfOther)).contains(other);
   }
 }

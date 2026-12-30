@@ -168,4 +168,13 @@ public class UserPrincipalsHelperTest
 
     return principals;
   }
+
+  @Test
+  public void realmNamesOfASource() {
+    when(userManagerAlpha.getSource()).thenReturn("alphaSource");
+    when(userManagerBeta.getSource()).thenReturn("betaSource");
+
+    assertThat(underTest.getRealmNames("alphaSource"), is(Set.of(ALPHA_REALM)));
+    assertThat(underTest.getRealmNames("unknown"), is(Set.of()));
+  }
 }

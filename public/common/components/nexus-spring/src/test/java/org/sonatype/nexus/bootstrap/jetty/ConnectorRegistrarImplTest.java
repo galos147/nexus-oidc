@@ -31,7 +31,7 @@ class ConnectorRegistrarImplTest
 {
   private final JettyServer server = mock(JettyServer.class);
 
-  private final ConnectorRegistrarImpl registrar = new ConnectorRegistrarImpl(server);
+  private final ConnectorRegistrarImpl registrar = new ConnectorRegistrarImpl(() -> server);
 
   @BeforeEach
   void setUp() {

@@ -16,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.sonatype.nexus.common.db.DatabaseCheck;
 import org.sonatype.nexus.common.event.EventManager;
@@ -671,6 +672,24 @@ public class ApiKeyServiceImplTest
     underTest.on(new UserPrincipalsExpired("bob", "ldap"));
     verifyNoInteractions(v1);
     verify(v2).deleteApiKeys(PRINCIPALS);
+  }
+
+  @Test
+  public void keysOfADeletedUserAreFoundByTheRealmOfTheLogin() {
+    setMigrationComplete();
+    when(principalsHelper.getRealmNames("default")).thenReturn(Set.of("NexusAuthenticatingRealm"));
+    SimplePrincipalCollection severalRealms = new SimplePrincipalCollection("bob", "NexusAuthenticatingRealm");
+    severalRealms.add("bob", "OtherRealm");
+    PrincipalCollection sameNameElsewhere = new SimplePrincipalCollection("bob", "ldap");
+    PrincipalCollection anotherUser = new SimplePrincipalCollection("alice", "NexusAuthenticatingRealm");
+    when(v2.browsePrincipals()).thenReturn(List.of(severalRealms, sameNameElsewhere, anotherUser));
+
+    underTest.on(new UserPrincipalsExpired("bob", "default"));
+
+    verify(v2).deleteApiKeys(new SimplePrincipalCollection("bob", "NexusAuthenticatingRealm"));
+    verify(v2).deleteApiKeys(severalRealms);
+    verify(v2, never()).deleteApiKeys(sameNameElsewhere);
+    verify(v2, never()).deleteApiKeys(anotherUser);
   }
 
   @Test

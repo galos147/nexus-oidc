@@ -17,6 +17,8 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 
+import org.sonatype.nexus.common.event.EventAware;
+import org.sonatype.nexus.security.UserPrincipalsExpired;
 import org.sonatype.nexus.security.UserPrincipalsHelper;
 import org.sonatype.nexus.security.user.UserNotFoundException;
 
@@ -24,6 +26,8 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Ticker;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.common.eventbus.AllowConcurrentEvents;
+import com.google.common.eventbus.Subscribe;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -37,6 +41,7 @@ import static java.util.Objects.requireNonNull;
  */
 @Component
 class DockerTokens
+    implements EventAware
 {
   /** The token of everybody without an account. It is no secret and grants what anonymous access grants anyway. */
   static final String ANONYMOUS = "anonymous";
@@ -77,6 +82,14 @@ class DockerTokens
   /** @return the user, unless the token has expired or the user has been disabled or deleted since */
   Optional<PrincipalCollection> find(final String token) {
     return Optional.ofNullable(tokens.getIfPresent(token)).filter(this::isActive);
+  }
+
+  /** Tokens of a deleted user must not work for the next user with the same ID. */
+  @Subscribe
+  @AllowConcurrentEvents
+  public void on(final UserPrincipalsExpired event) {
+    String userId = event.getUserId();
+    tokens.asMap().values().removeIf(user -> userId == null || userId.equals(user.getPrimaryPrincipal().toString()));
   }
 
   private boolean isActive(final PrincipalCollection user) {

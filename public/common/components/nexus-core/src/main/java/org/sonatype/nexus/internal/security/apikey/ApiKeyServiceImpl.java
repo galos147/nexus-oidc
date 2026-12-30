@@ -13,10 +13,13 @@
 package org.sonatype.nexus.internal.security.apikey;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
@@ -304,11 +307,29 @@ public class ApiKeyServiceImpl
   public void on(final UserPrincipalsExpired event) {
     final String userId = event.getUserId();
     if (userId != null) {
-      deleteApiKeys(new SimplePrincipalCollection(userId, event.getSource()));
+      deleteApiKeysOf(userId, event.getSource());
     }
     else {
       purgeApiKeys();
     }
+  }
+
+  /**
+   * Keys are stored with the names of the realms that the user logged in with, which are not the name of the source that
+   * the user belongs to. Keys left behind would work for the next user with the same ID.
+   */
+  private void deleteApiKeysOf(final String userId, final String source) {
+    Set<String> names = new HashSet<>(principalsHelper.getRealmNames(source));
+    names.add(source);
+    names.forEach(name -> deleteApiKeys(new SimplePrincipalCollection(userId, name)));
+
+    // those of a login with several realms
+    List<PrincipalCollection> others = new ArrayList<>();
+    find(ApiKeyStore::browsePrincipals).forEach(others::add);
+    others.stream()
+        .filter(principals -> names.stream().anyMatch(name -> principals.fromRealm(name).contains(userId)))
+        .distinct()
+        .forEach(this::deleteApiKeys);
   }
 
   private char[] makeApiKey(final String domain) {
