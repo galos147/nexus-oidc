@@ -5,11 +5,10 @@ The `Dockerfile` builds Nexus from this source. Only Docker is needed, no Java o
 ## Use the published image
 
 ```shell
-docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc4
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc5
 ```
 
-It is built for amd64, and does not contain the Docker repositories of 1.0.0-rc5 yet; for those, build the image as below.
-Use this name instead of `nexus-oidc:1.0.0-rc5` in the commands under [Run it](#run-it).
+It is built for amd64. Use this name instead of `nexus-oidc:1.0.0-rc5` in the commands under [Run it](#run-it).
 
 ## Build
 

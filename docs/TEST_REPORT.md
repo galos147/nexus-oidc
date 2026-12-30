@@ -152,6 +152,9 @@ new UI and its pull command; browsing in the classic UI.
 
 The features were compared with Sonatype's public documentation. Sonatype's own programs were not examined.
 
+With the image built from the `Dockerfile`, a read-only file system and no Linux capabilities: login, push, pull by path and
+through a port, Docker Hub through a proxy, and the same data in a new container.
+
 Found by these tests, and fixed: the password for another registry could reach the target of a redirect; a layer in the
 cache of a proxy could be read through a manifest that the other registry had not confirmed; the classic page of a
 Docker proxy did not open; of an image with very many tags, a proxy could leave some out; the pull

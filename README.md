@@ -26,15 +26,25 @@ UI, access tokens for the users who log in that way, and Docker repositories, wh
 - [Release notes](docs/RELEASE_NOTES.md), [changelog](docs/CHANGELOG.md), [test report](docs/TEST_REPORT.md)
 - [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [licences](docs/THIRD_PARTY.md)
 
+## What this fork adds
+
+| Added | What it does |
+|---|---|
+| Single sign-on | Log in with Keycloak or another OpenID Connect provider. Provider groups get Nexus roles. Administered in the Nexus UI |
+| Access tokens | SSO users have no password in Nexus; with a token they use Maven, curl, Docker and other tools |
+| Docker, hosted | Push and pull your own images, also for several platforms |
+| Docker, proxy | Pull images of Docker Hub and other registries through Nexus, which keeps them. What is kept works without the registry |
+| Docker, group | Pull from several repositories under one address |
+| Docker, management | Ports for repositories, both user interfaces, REST API, search, cleanup policies, a task that deletes unused layers |
+
+The Docker part was written from public specifications. It contains no code of Sonatype's commercial editions.
+
 ## Docker image
 
 ```shell
-docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc4
-docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc4
+docker pull ghcr.io/galos147/nexus-oidc:1.0.0-rc5
+docker run -d --name nexus -p 8081:8081 --stop-timeout 120 -v nexus-data:/nexus-data ghcr.io/galos147/nexus-oidc:1.0.0-rc5
 ```
-
-This published image does not contain the Docker repositories yet. To have them, build 1.0.0-rc5 from this source:
-`docker build -t nexus-oidc:1.0.0-rc5 .`
 
 Built for amd64. Before you use it for more than a try, read [docs/DOCKER.md](docs/DOCKER.md).
 
