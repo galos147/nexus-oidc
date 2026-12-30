@@ -127,6 +127,9 @@ class DockerHandler
       case GET, HEAD: {
         FluentAsset asset = content.manifest(path.image(), path.reference())
             .orElseThrow(() -> new DockerException(MANIFEST_UNKNOWN, "There is no such manifest"));
+        if (HEAD.equals(context.getRequest().getAction()) && DockerDigest.isDigest(path.reference())) {
+          content.keepForPush(path.image(), path.reference());
+        }
         return DockerResponses.ok(asset.download(), DockerContentFacet.digestOf(asset));
       }
       case PUT: {

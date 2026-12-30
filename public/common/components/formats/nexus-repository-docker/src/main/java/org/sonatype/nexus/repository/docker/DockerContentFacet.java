@@ -14,6 +14,7 @@ package org.sonatype.nexus.repository.docker;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -22,10 +23,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.sonatype.nexus.blobstore.api.Blob;
 import org.sonatype.nexus.blobstore.api.BlobStore;
+import org.sonatype.nexus.common.entity.Continuations;
 import org.sonatype.nexus.common.hash.HashAlgorithm;
 import org.sonatype.nexus.repository.Facet;
 import org.sonatype.nexus.repository.config.Configuration;
@@ -38,8 +41,10 @@ import org.sonatype.nexus.repository.content.store.FormatStoreManager;
 import org.sonatype.nexus.repository.types.ProxyType;
 import org.sonatype.nexus.repository.view.Content;
 import org.sonatype.nexus.repository.view.ContentTypes;
+import org.sonatype.nexus.repository.view.Payload;
 import org.sonatype.nexus.repository.view.payloads.BytesPayload;
 import org.sonatype.nexus.repository.view.payloads.TempBlob;
+import org.sonatype.nexus.scheduling.CancelableHelper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -147,7 +152,7 @@ public class DockerContentFacet
     return assets().path(DockerPath.storedBlob(digest)).find().filter(Asset::hasBlob);
   }
 
-  /** Keeps a blob that a client has asked about for its next push from being removed as unused in the meantime. */
+  /** Keeps content that a client has asked about for its next push from being removed as unused in the meantime. */
   void keepForPush(final String image, final String digest) {
     references.putUpload(contentRepositoryId(), image, digest);
   }
@@ -305,7 +310,17 @@ public class DockerContentFacet
       final DockerManifest manifest,
       final byte[] content)
   {
-    try (TempBlob blob = blobs().ingest(new BytesPayload(content, manifest.mediaType()), hashing(digest))) {
+    return saveManifest(image, reference, kind, digest, new BytesPayload(content, manifest.mediaType()));
+  }
+
+  private FluentAsset saveManifest(
+      final String image,
+      final String reference,
+      final String kind,
+      final DockerDigest digest,
+      final Payload content)
+  {
+    try (TempBlob blob = blobs().ingest(content, hashing(digest))) {
       var asset = assets().path(DockerPath.manifest(image, reference)).kind(kind).blob(blob);
       if (KIND_TAG.equals(kind)) {
         asset.component(components().name(image).version(reference).getOrCreate());
@@ -378,6 +393,10 @@ public class DockerContentFacet
     references.deleteManifest(contentRepositoryId(), image, digest);
   }
 
+  void blobDeleted(final String digest) {
+    references.deleteContent(contentRepositoryId(), digest);
+  }
+
   boolean isBlobUsed(final String digest) {
     return references.isUsed(contentRepositoryId(), digest);
   }
@@ -396,6 +415,92 @@ public class DockerContentFacet
 
   List<String> images() {
     return components().names("").stream().sorted().toList();
+  }
+
+  /**
+   * Removes what no image uses any more.
+   *
+   * @param before only what is older, as a push sends the parts of an image before the image itself
+   * @param untagged whether to remove manifests too that neither a tag nor an index refers to
+   * @return how many blobs and manifests were removed
+   */
+  int deleteUnused(final OffsetDateTime before, final boolean untagged) {
+    exclusively(() -> references.deleteUploadsBefore(contentRepositoryId(), before)
+        + references.deleteOrphans(contentRepositoryId()));
+    int deleted = 0;
+    if (untagged) {
+      // a tag that is added from now on also makes its manifest new
+      Set<String> tagged = new HashSet<>();
+      for (FluentAsset tag : Continuations.iterableOf(assets().byKind(KIND_TAG)::browse)) {
+        tagged.add(DockerPath.manifest(DockerPath.parse(tag.path()).image(), digestOf(tag)));
+      }
+      int more;
+      do { // once more after indexes, as these keep other manifests
+        more = deleteUnused(KIND_MANIFEST, before, path -> tagged.contains(path) || isManifestUsed(path));
+        deleted += more;
+      }
+      while (more > 0);
+    }
+    return deleted + deleteUnused(KIND_BLOB, before, path -> isBlobUsed(DockerPath.digestOfStoredBlob(path)));
+  }
+
+  private int deleteUnused(final String kind, final OffsetDateTime before, final Predicate<String> used) {
+    int deleted = 0;
+    for (FluentAsset listed : Continuations.iterableOf(assets().byKind(kind)::browse)) {
+      CancelableHelper.checkCancellation();
+      if (!listed.lastUpdated().isBefore(before)) {
+        continue;
+      }
+      // locks one at a time, so that pushes can go on, and thus looks again
+      deleted += exclusively(() -> {
+        Optional<FluentAsset> asset = assets().path(listed.path())
+            .find()
+            .filter(found -> found.lastUpdated().isBefore(before))
+            .filter(found -> !used.test(found.path()));
+        asset.ifPresent(this::delete);
+        return asset.isPresent() ? 1 : 0;
+      });
+    }
+    return deleted;
+  }
+
+  private boolean isManifestUsed(final String path) {
+    DockerPath manifest = DockerPath.parse(path);
+    return references.isLinked(contentRepositoryId(), manifest.image(), manifest.reference());
+  }
+
+  /**
+   * Brings back an asset whose content is still in the blob store. Foreign layers stay unreachable, see
+   * {@link #references}.
+   */
+  void restore(final String path, final Payload content) throws IOException {
+    if (DockerPath.isStoredBlob(path)) {
+      DockerDigest digest = DockerDigest.parse(DockerPath.digestOfStoredBlob(path));
+      try (TempBlob blob = blobs().ingest(content, hashing(digest))) {
+        digest.verify(blob.getHashes());
+        assets().path(path).kind(KIND_BLOB).blob(blob).save();
+      }
+      return;
+    }
+    DockerPath target = DockerPath.parse(path);
+    byte[] bytes;
+    try (InputStream in = content.openInputStream()) {
+      bytes = in.readNBytes(DockerManifest.MAX_SIZE);
+    }
+    DockerManifest manifest = DockerManifest.parse(content.getContentType(), bytes);
+    DockerDigest digest = digest(target.reference(), bytes);
+    boolean tag = !DockerDigest.isDigest(target.reference());
+    usage.readLock().lock();
+    try {
+      if (!tag) {
+        references.putManifest(
+            contentRepositoryId(), target.image(), digest.toString(), manifest.requiredContent());
+      }
+      saveManifest(target.image(), target.reference(), tag ? KIND_TAG : KIND_MANIFEST, digest, content);
+    }
+    finally {
+      usage.readLock().unlock();
+    }
   }
 
   static String digestOf(final Asset manifest) {

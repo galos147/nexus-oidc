@@ -35,7 +35,7 @@ public class DockerMaintenanceFacet
     return facet(DockerContentFacet.class).exclusively(() -> {
       validateAssetDeletable(asset);
       Set<String> deleted = super.deleteAsset(asset);
-      forgetManifest(asset);
+      forget(asset);
       return deleted;
     });
   }
@@ -44,20 +44,23 @@ public class DockerMaintenanceFacet
   @Override
   public void validateAssetDeletable(final Asset asset) {
     if (DockerContentFacet.KIND_BLOB.equals(asset.kind())
-        && facet(DockerContentFacet.class).isBlobUsed(asset.path().substring(asset.path().lastIndexOf('/') + 1))) {
+        && facet(DockerContentFacet.class).isBlobUsed(DockerPath.digestOfStoredBlob(asset.path()))) {
       throw new IllegalOperationException("The blob is in use by an image");
     }
   }
 
   @Override
   public void afterAssetPurged(final Asset asset) {
-    forgetManifest(asset);
+    forget(asset);
   }
 
-  private void forgetManifest(final Asset asset) {
+  private void forget(final Asset asset) {
     if (DockerContentFacet.KIND_MANIFEST.equals(asset.kind())) {
       DockerPath path = DockerPath.parse(asset.path());
       facet(DockerContentFacet.class).manifestDeleted(path.image(), path.reference());
+    }
+    else if (DockerContentFacet.KIND_BLOB.equals(asset.kind())) {
+      facet(DockerContentFacet.class).blobDeleted(DockerPath.digestOfStoredBlob(asset.path()));
     }
   }
 }

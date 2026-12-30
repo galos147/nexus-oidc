@@ -99,6 +99,16 @@ public class DockerReferenceStore
   }
 
   @Transactional
+  public int deleteOrphans(final int repositoryId) {
+    return dao().deleteOrphans(repositoryId);
+  }
+
+  @Transactional
+  public void deleteContent(final int repositoryId, final String digest) {
+    dao().deleteContent(repositoryId, digest);
+  }
+
+  @Transactional
   public void deleteRepository(final int repositoryId) {
     dao().deleteRepository(repositoryId);
   }

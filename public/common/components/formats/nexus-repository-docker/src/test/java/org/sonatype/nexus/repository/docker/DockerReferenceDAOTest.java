@@ -13,9 +13,15 @@
 package org.sonatype.nexus.repository.docker;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 
+import org.sonatype.nexus.common.collect.NestedAttributesMap;
+import org.sonatype.nexus.common.entity.EntityUUID;
 import org.sonatype.nexus.datastore.api.DataSession;
+import org.sonatype.nexus.repository.content.store.AssetData;
+import org.sonatype.nexus.repository.content.store.BlobRefTypeHandler;
+import org.sonatype.nexus.repository.content.store.ContentRepositoryData;
 import org.sonatype.nexus.testdb.DataSessionRule;
 
 import org.junit.After;
@@ -25,6 +31,7 @@ import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.sonatype.nexus.datastore.api.DataStoreManager.DEFAULT_DATASTORE_NAME;
+import static org.sonatype.nexus.repository.content.store.InternalIds.contentRepositoryId;
 import static org.sonatype.nexus.repository.docker.DockerReferenceStore.UPLOAD;
 import static org.sonatype.nexus.repository.docker.DockerReferenceStore.UPSTREAM;
 
@@ -35,7 +42,13 @@ public class DockerReferenceDAOTest
   private static final String MANIFEST = "sha256:manifest";
 
   @Rule
-  public DataSessionRule sessionRule = new DataSessionRule().access(DockerReferenceDAO.class);
+  public DataSessionRule sessionRule = new DataSessionRule()
+      .handle(new BlobRefTypeHandler())
+      .access(DockerContentRepositoryDAO.class)
+      .access(DockerComponentDAO.class)
+      .access(DockerAssetBlobDAO.class)
+      .access(DockerAssetDAO.class)
+      .access(DockerReferenceDAO.class);
 
   private DataSession<?> session;
 
@@ -84,6 +97,35 @@ public class DockerReferenceDAOTest
     assertThat(references.isLinkedBy(1, "app", LAYER, UPSTREAM)).isTrue();
     assertThat(references.isLinkedBy(1, "app", LAYER, UPLOAD)).isFalse();
     assertThat(references.isUsedByManifest(1, "app", LAYER)).isFalse();
+    assertThat(references.isUsed(1, LAYER)).isFalse();
+
+    references.deleteContent(1, LAYER);
+    assertThat(references.isLinkedBy(1, "app", LAYER, UPSTREAM)).isFalse();
+  }
+
+  @Test
+  public void referencesOfMissingManifestsAreRemoved() {
+    ContentRepositoryData repository = new ContentRepositoryData();
+    repository.setConfigRepositoryId(new EntityUUID());
+    repository.setAttributes(new NestedAttributesMap("attributes", new HashMap<>()));
+    session.access(DockerContentRepositoryDAO.class).createContentRepository(repository);
+    AssetData manifest = new AssetData();
+    manifest.setRepositoryId(contentRepositoryId(repository));
+    manifest.setPath(DockerPath.manifest("team/app", MANIFEST));
+    manifest.setKind(DockerContentFacet.KIND_MANIFEST);
+    manifest.setAttributes(new NestedAttributesMap("attributes", new HashMap<>()));
+    manifest.setLastUpdated(OffsetDateTime.now());
+    session.access(DockerAssetDAO.class).createAsset(manifest, false);
+    int id = contentRepositoryId(repository);
+    references.put(id, "team/app", LAYER, MANIFEST);
+    references.put(id, "other", LAYER, MANIFEST);
+    references.put(id, "other", LAYER, UPLOAD);
+    references.put(id, "other", LAYER, UPSTREAM);
+
+    assertThat(references.deleteOrphans(id)).isEqualTo(1);
+    assertThat(references.isUsedByManifest(id, "team/app", LAYER)).isTrue();
+    assertThat(references.isUsedByManifest(id, "other", LAYER)).isFalse();
+    assertThat(references.isLinkedBy(id, "other", LAYER, UPLOAD)).isTrue();
   }
 
   @Test

@@ -51,7 +51,7 @@ public interface DockerReferenceDAO
       @Param("image") String image,
       @Param("digest") String digest);
 
-  /** Whether any image has a reference to the content. */
+  /** Whether any image uses the content. That a registry would give it out again does not count. */
   boolean isUsed(@Param("repositoryId") int repositoryId, @Param("digest") String digest);
 
   void deleteOwner(
@@ -65,6 +65,12 @@ public interface DockerReferenceDAO
       @Param("digest") String digest);
 
   int deleteUploadsBefore(@Param("repositoryId") int repositoryId, @Param("before") OffsetDateTime before);
+
+  /** Removes the references of manifests that no longer exist, as some ways to delete them leave these behind. */
+  int deleteOrphans(@Param("repositoryId") int repositoryId);
+
+  /** Removes all references to content that is itself removed. */
+  void deleteContent(@Param("repositoryId") int repositoryId, @Param("digest") String digest);
 
   void deleteRepository(@Param("repositoryId") int repositoryId);
 }

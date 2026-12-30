@@ -108,6 +108,10 @@ record DockerPath(Kind kind, @Nullable String image, @Nullable String reference)
     return BLOBS + digest;
   }
 
+  static String digestOfStoredBlob(final String path) {
+    return path.substring(BLOBS.length());
+  }
+
   static boolean isStoredBlob(final String path) {
     return path.startsWith(BLOBS);
   }

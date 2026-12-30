@@ -58,7 +58,8 @@
   </select>
 
   <select id="isUsed" resultType="boolean">
-    SELECT EXISTS (SELECT 1 FROM docker_reference WHERE repository_id = #{repositoryId} AND digest = #{digest});
+    SELECT EXISTS (SELECT 1 FROM docker_reference
+        WHERE repository_id = #{repositoryId} AND digest = #{digest} AND owner &lt;&gt; 'upstream');
   </select>
 
   <delete id="deleteOwner">
@@ -74,6 +75,18 @@
   <delete id="deleteUploadsBefore">
     DELETE FROM docker_reference
         WHERE repository_id = #{repositoryId} AND owner = 'upload' AND created &lt; #{before};
+  </delete>
+
+  <delete id="deleteOrphans">
+    DELETE FROM docker_reference r
+        WHERE r.repository_id = #{repositoryId} AND r.owner NOT IN ('upload', 'upstream')
+        AND NOT EXISTS (SELECT 1 FROM docker_asset a
+            WHERE a.repository_id = r.repository_id
+            AND a.path = CONCAT('/v2/', r.image, '/manifests/', r.owner));
+  </delete>
+
+  <delete id="deleteContent">
+    DELETE FROM docker_reference WHERE repository_id = #{repositoryId} AND digest = #{digest};
   </delete>
 
   <delete id="deleteRepository">

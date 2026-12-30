@@ -128,7 +128,8 @@ public class DockerConnectorFacet
     ownPorts.clear();
   }
 
-  private static Map<String, Integer> ports(final Configuration configuration) {
+  /** @return the ports by the name of their attribute */
+  public static Map<String, Integer> ports(final Configuration configuration) {
     Map<String, Integer> ports = new LinkedHashMap<>();
     for (String attribute : ATTRIBUTES.keySet()) {
       // a number from JSON, or a text from a form
