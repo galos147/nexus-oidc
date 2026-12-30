@@ -24,6 +24,7 @@ UI, access tokens for the users who log in that way, and Docker repositories, wh
 - [Everything that was done, in one document](docs/PROJECT_REPORT.md)
 - [Install and try it out](docs/INSTALLATION.md), [build and run it with Docker](docs/DOCKER.md)
 - [Release notes](docs/RELEASE_NOTES.md), [changelog](docs/CHANGELOG.md), [test report](docs/TEST_REPORT.md)
+- [What comes next: design and tasks](docs/DESIGN.md)
 - [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [licences](docs/THIRD_PARTY.md)
 
 ## What this fork adds
